@@ -1047,6 +1047,20 @@ function renderNavStats() {
   $('profile-nav').hidden = !tr.hasEle;
 }
 
+// Couleurs du profil : celles du mode clair ou sombre en cours, relues seulement
+// quand le téléphone change de mode.
+const teintes = {};
+function lireTeintes() {
+  const cs = getComputedStyle(document.documentElement);
+  teintes.text = cs.getPropertyValue('--text').trim() || '#1c1c1e';
+  teintes.fait = cs.getPropertyValue('--fait').trim() || '#c7c7cc';
+}
+lireTeintes();
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+  lireTeintes();
+  render();
+});
+
 function drawProfile(canvas, s) {
   const tr = state.track;
   const w = canvas.clientWidth;
@@ -1078,18 +1092,18 @@ function drawProfile(canvas, s) {
   g.fill();
   if (s != null) {
     path(s);
-    g.fillStyle = '#6a6499';
+    g.fillStyle = teintes.fait;
     g.fill();
     const x = xOf(s);
-    g.strokeStyle = '#fff';
+    g.strokeStyle = teintes.text;
     g.lineWidth = 2;
     g.beginPath();
     g.moveTo(x, 0);
     g.lineTo(x, h);
     g.stroke();
   }
-  g.fillStyle = '#fff7ec';
-  g.font = '11px system-ui, sans-serif';
+  g.fillStyle = teintes.text;
+  g.font = '600 11px system-ui, sans-serif';
   g.textBaseline = 'top';
   g.textAlign = 'left';
   g.fillText(`${Math.round(tr.minEle)} m`, 6, 3);
@@ -1158,7 +1172,7 @@ document.querySelectorAll('.sheet').forEach((sheet) => {
     if (y0 == null) return;
     dy = Math.max(0, e.clientY - y0);
     body.style.transform = `translateY(${dy}px)`;
-    sheet.style.backgroundColor = `rgba(6, 4, 30, ${(0.5 * (1 - Math.min(1, dy / body.offsetHeight))).toFixed(3)})`;
+    sheet.style.backgroundColor = `rgba(0, 0, 0, ${(0.4 * (1 - Math.min(1, dy / body.offsetHeight))).toFixed(3)})`;
   });
   const lache = (e) => {
     if (y0 == null) return;
@@ -1168,7 +1182,7 @@ document.querySelectorAll('.sheet').forEach((sheet) => {
     body.style.transition = ferme ? 'transform .2s ease-in' : 'transform .3s cubic-bezier(.32, .72, 0, 1)';
     body.style.transform = ferme ? 'translateY(100%)' : '';
     sheet.style.transition = 'background-color .2s';
-    sheet.style.backgroundColor = ferme ? 'rgba(6, 4, 30, 0)' : '';
+    sheet.style.backgroundColor = ferme ? 'rgba(0, 0, 0, 0)' : '';
     clearTimeout(sheet.fermeture);
     sheet.fermeture = setTimeout(() => {
       if (ferme) sheet.hidden = true;

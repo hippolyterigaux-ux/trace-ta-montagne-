@@ -175,7 +175,7 @@ function tirette(feuille) {
     corps.style.transform = ferme ? 'translateY(100%)' : '';
     if (!ferme) return;
     feuille.style.transition = 'background-color .2s';
-    feuille.style.backgroundColor = 'rgba(6, 4, 30, 0)';
+    feuille.style.backgroundColor = 'rgba(0, 0, 0, 0)';
     feuille.style.pointerEvents = 'none';
     setTimeout(() => {
       feuille.dataset.partie = '1'; // déjà descendue : pas de seconde animation

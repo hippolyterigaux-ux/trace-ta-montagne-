@@ -1,5 +1,5 @@
 /* Bulletin d'avalanche */
-.bra-carte { display: block; width: 100%; text-align: left; background: var(--bg2); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 14px; font: inherit; }
+.bra-carte { display: block; width: 100%; text-align: left; background: var(--bg2); color: var(--text); border: 1px solid var(--hair); border-radius: 16px; padding: 14px; font: inherit; }
 .bra-tete { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
 .bra-tete b { font-size: 19px; }
 .bra-kicker { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
@@ -27,4 +27,4 @@
 .bra-neige { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .bra-neige > div { background: var(--bg2); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; }
 .bra-neige span { color: var(--muted); font-size: 12px; }
-.bra-lien { display: inline-block; margin: 14px 0 4px; color: var(--accent); font-weight: 700; }
+.bra-lien { display: inline-block; margin: 14px 0 4px; color: var(--accent-t); font-weight: 700; }
