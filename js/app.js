@@ -1444,6 +1444,9 @@ async function checkOffline() {
   // Il ne manque presque rien et il y a du réseau : on complète tout seul, une fois.
   if (missing > 0 && missing <= 250 && navigator.onLine && !offAbort && state.fixedFor !== state.track) {
     state.fixedFor = state.track;
+    // Le dire tout de suite : l'ancien message (« il manque… ») ne serait plus vrai.
+    el.classList.remove('ok');
+    el.textContent = `Carte presque complète : je récupère ${missing > 1 ? `les ${missing} morceaux qui manquent` : 'le morceau qui manque'}…`;
     await downloadTiles(jobs, () => {}).catch(() => {});
     if (seq === checkSeq) checkOffline();
     return;
