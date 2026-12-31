@@ -63,17 +63,38 @@ case "$INSCRIPTION" in invitation|courriel) ;; *) echo "INSCRIPTION : invitation
 dire "Logiciels nécessaires"
 besoin=""
 for c in git rsync curl; do command -v "$c" >/dev/null 2>&1 || besoin="$besoin $c"; done
-command -v node >/dev/null 2>&1 || besoin="$besoin nodejs"
 if [ -n "$besoin" ]; then
   command -v apt-get >/dev/null 2>&1 || { echo "Il manque :$besoin (et ce système n'a pas apt-get)."; exit 1; }
   DEBIAN_FRONTEND=noninteractive apt-get update -qq
   # shellcheck disable=SC2086
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq $besoin
 fi
-NODE="$(command -v node)"
-majeur="$("$NODE" -p 'process.versions.node.split(".")[0]')"
-[ "$majeur" -ge 18 ] || { echo "Node.js $majeur est trop ancien (il faut 18 ou plus)."; exit 1; }
-echo "Node.js $("$NODE" -v), git $(git --version | awk '{print $3}')"
+# Node.js 18 ou plus récent : celui du système s'il convient, sinon la version officielle, rangée
+# dans /opt/potes/node (le système n'est pas modifié ; certaines versions d'Ubuntu en fournissent un trop ancien).
+node_convient() { [ -x "$1" ] && [ "$("$1" -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -ge 18 ]; }
+NODE="$(command -v node || true)"
+if ! node_convient "$NODE"; then
+  NODE="$BASE/node/bin/node"
+  if ! node_convient "$NODE"; then
+    case "$(uname -m)" in
+      x86_64) arch=x64;; aarch64|arm64) arch=arm64;;
+      *) echo "Node.js manque, et je ne sais pas l'installer sur ce processeur ($(uname -m))."; exit 1;;
+    esac
+    echo "Node.js absent ou trop ancien : téléchargement de la version officielle dans $BASE/node…"
+    tmp="$(mktemp -d)"
+    curl -fsSL "https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt" -o "$tmp/sommes"
+    archive="$(awk -v fin="-linux-$arch.tar.gz" 'substr($2, length($2) - length(fin) + 1) == fin {print $2; exit}' "$tmp/sommes")"
+    [ -n "$archive" ] || { echo "Version de Node.js introuvable pour ce processeur."; exit 1; }
+    curl -fsSL "https://nodejs.org/dist/latest-v22.x/$archive" -o "$tmp/$archive"
+    # L'archive doit correspondre à l'empreinte publiée par Node.js.
+    ( cd "$tmp" && grep " $archive\$" sommes | sha256sum -c --quiet - ) || { echo "Archive de Node.js abîmée : rien n'est installé."; exit 1; }
+    rm -rf "$BASE/node"; mkdir -p "$BASE/node"
+    tar -xzf "$tmp/$archive" -C "$BASE/node" --strip-components=1
+    rm -rf "$tmp"
+    node_convient "$NODE" || { echo "Node.js ne démarre pas sur ce serveur."; exit 1; }
+  fi
+fi
+echo "Node.js $("$NODE" -v) ($NODE), git $(git --version | awk '{print $3}')"
 
 dire "Utilisateur du service"
 id potes >/dev/null 2>&1 || useradd --system --home-dir /var/lib/potes --shell /usr/sbin/nologin potes
