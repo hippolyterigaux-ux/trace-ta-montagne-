@@ -162,16 +162,21 @@ const map = new maplibregl.Map({
   style: rasterStyle(),
   center: [startView.lon, startView.lat],
   zoom: startView.z,
+  bearing: startView.b || 0,
   minZoom: 5,
   maxZoom: 18,
-  maxPitch: 0,
+  // En 3D dès l'ouverture, la carte est créée déjà inclinée : aucune animation
+  // de démarrage ne vient contrarier un geste de l'utilisateur.
+  pitch: settings.threeD ? 60 : 0,
+  maxPitch: settings.threeD ? 70 : 0,
   pitchWithRotate: false,
   dragRotate: false,
   attributionControl: false,
   fadeDuration: 0,
 });
 map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
-map.touchZoomRotate.disableRotation();
+// La carte se tourne avec deux doigts, pour se mettre face à la montagne.
+map.touchZoomRotate.enableRotation();
 map.touchPitch.disable();
 map.keyboard.disableRotation();
 window.__map = map; // pour les tests
@@ -249,6 +254,22 @@ let meOnMap = false;
 let pins = [];
 
 map.on('dragstart', () => setFollow('free'));
+// Tourner la carte à la main prime sur l'orientation automatique par la boussole.
+map.on('rotatestart', (e) => {
+  if (e.originalEvent && state.follow === 'heading') setFollow('north');
+});
+// Bouton boussole : visible dès que le nord n'est plus en haut ; l'aiguille
+// montre le nord, un appui remet le nord en haut.
+function showNorth() {
+  const b = map.getBearing();
+  $('btn-north').hidden = Math.abs(b) < 1;
+  $('btn-north').firstElementChild.style.transform = `rotate(${-b}deg)`;
+}
+map.on('rotate', showNorth);
+$('btn-north').onclick = () => {
+  if (state.follow === 'heading') setFollow('north');
+  map.easeTo({ bearing: 0, duration: 400, freezeElevation: settings.threeD });
+};
 // Un zoom fait au doigt prime sur le zoom automatique.
 map.on('zoomstart', (e) => {
   if (e.originalEvent) zoomTarget = null;
@@ -260,10 +281,12 @@ const FOLLOW_ZOOM = 14.6;
 let startingNav = false;
 let zoomTarget = null; // zoom à atteindre tant que l'utilisateur n'a pas zoomé lui-même
 
+// Modes de suivi : 'free' (carte libre), 'north' (carte centrée sur la position,
+// orientation laissée telle que l'utilisateur l'a choisie), 'heading' (carte
+// centrée et tournée dans la direction du regard).
 function setFollow(mode) {
   state.follow = mode;
   $('btn-follow').dataset.mode = mode;
-  if (mode === 'north') map.easeTo({ bearing: 0, duration: 300, freezeElevation: settings.threeD });
   if (mode === 'free') zoomTarget = null;
   else {
     if (map.getZoom() < 13.6 || startingNav) zoomTarget = FOLLOW_ZOOM;
@@ -279,7 +302,6 @@ function recenter(first = false) {
     else opts.zoom = zoomTarget;
   }
   if (state.follow === 'heading' && state.heading != null) opts.bearing = state.heading;
-  if (state.follow === 'north') opts.bearing = 0;
   // Position un peu sous le centre : on voit plus loin devant soi.
   opts.padding = mapPadding();
   if (settings.threeD) opts.freezeElevation = true;
@@ -287,7 +309,7 @@ function recenter(first = false) {
 }
 
 // Vue 3D : la carte est plaquée sur le relief et inclinée.
-function set3d(on) {
+function set3d(on, atStart = false) {
   settings.threeD = on;
   saveSettings();
   schedulePreload();
@@ -299,7 +321,14 @@ function set3d(on) {
       map.touchPitch.enable();
       // freezeElevation : sans cette option, la carte ignore le relief qui finit
       // de se charger après l'animation et la caméra reste au niveau de la mer.
+      if (atStart) return;
       map.easeTo({ pitch: 60, duration: 600, freezeElevation: true });
+      try {
+        if (!localStorage.getItem('astuce-rotation')) {
+          localStorage.setItem('astuce-rotation', '1');
+          toast('Tourne la carte avec deux doigts pour te mettre face à la montagne.', 7000);
+        }
+      } catch {}
     } else {
       map.jumpTo({ pitch: 0 });
       map.setTerrain(null);
@@ -367,7 +396,7 @@ async function setTrack(meta, { fit = true, save = true } = {}) {
     mapReady.then(() =>
       map.fitBounds(b, {
         padding: { top: pad.top + 70, bottom: pad.bottom + 40, left: 40, right: 70 },
-        maxZoom: 15, duration: 0, bearing: 0,
+        maxZoom: 15, duration: 0, bearing: map.getBearing(),
       }),
     );
     setFollow('free');
@@ -609,7 +638,7 @@ function stopNav() {
       properties: {},
     });
   }
-  map.easeTo({ bearing: 0, duration: 300, freezeElevation: settings.threeD });
+  if (state.follow === 'heading') map.easeTo({ bearing: 0, duration: 300, freezeElevation: settings.threeD });
   setFollow('free');
   render();
 }
@@ -1130,7 +1159,7 @@ map.on('moveend', schedulePreload);
 map.on('moveend', () => {
   const c = map.getCenter();
   try {
-    localStorage.setItem('vue', JSON.stringify({ lon: +c.lng.toFixed(5), lat: +c.lat.toFixed(5), z: +map.getZoom().toFixed(2) }));
+    localStorage.setItem('vue', JSON.stringify({ lon: +c.lng.toFixed(5), lat: +c.lat.toFixed(5), z: +map.getZoom().toFixed(2), b: Math.round(map.getBearing()) }));
   } catch {}
 });
 mapReady.then(schedulePreload);
@@ -1457,7 +1486,7 @@ function fitRoutes(routes) {
   // Le panneau vient de changer de hauteur : on attend qu'il soit mesurable.
   requestAnimationFrame(() => {
     const pad = mapPadding();
-    map.fitBounds(b, { padding: { top: pad.top + 60, bottom: pad.bottom + 40, left: 40, right: 76 }, maxZoom: 15, duration: 500 });
+    map.fitBounds(b, { padding: { top: pad.top + 60, bottom: pad.bottom + 40, left: 40, right: 76 }, maxZoom: 15, duration: 500, bearing: map.getBearing() });
   });
 }
 
@@ -1761,7 +1790,14 @@ $('btn-follow').onclick = () => {
   startCompass();
   startGps();
   if (!state.pos) toast('Recherche du signal GPS…');
-  setFollow(state.follow === 'north' ? 'heading' : 'north');
+  if (state.follow === 'north') {
+    setFollow('heading');
+    toast(state.heading != null ? 'Carte tournée dans la direction où tu regardes.' : 'Boussole indisponible : tourne la carte avec deux doigts.');
+  } else {
+    // En quittant l'orientation par la boussole, on revient au nord en haut.
+    if (state.follow === 'heading') map.easeTo({ bearing: 0, duration: 300, freezeElevation: settings.threeD });
+    setFollow('north');
+  }
 };
 $('btn-3d').onclick = () => set3d(!settings.threeD);
 $('nav-handle').onclick = () => {
@@ -1778,7 +1814,8 @@ window.addEventListener('resize', () => {
 // --------------------------------------------------------------- Démarrage
 
 $('btn-follow').dataset.mode = 'free';
-if (settings.threeD) set3d(true);
+showNorth();
+if (settings.threeD) set3d(true, true);
 render();
 
 (async () => {

@@ -96,6 +96,9 @@ body.navigating #fabs { top: calc(var(--sat) + 100px); }
 .fab svg .fill { fill: currentColor; }
 .fab.label { font-weight: 800; font-size: 17px; letter-spacing: .02em; }
 .fab.on { background: var(--accent); color: var(--on-accent); }
+#btn-north svg { stroke: none; }
+#btn-north .north { fill: var(--accent); }
+#btn-north .south { fill: var(--text); opacity: .75; }
 #btn-follow svg { display: none; }
 #btn-follow[data-mode="free"] .ico-locate,
 #btn-follow[data-mode="north"] .ico-north,
