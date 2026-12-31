@@ -11,7 +11,11 @@
 #   3. crée un service qui tourne sous un utilisateur sans droits, données dans /var/lib/potes ;
 #   4. programme une mise à jour automatique toutes les 5 minutes depuis le dépôt ;
 #   5. si DOMAINE est donné ET que les ports 80 et 443 sont libres (ou déjà tenus par Caddy),
-#      installe Caddy pour le HTTPS. Sinon il ne touche à rien d'autre et explique quoi faire.
+#      installe Caddy pour le HTTPS ;
+#   6. si ces ports sont tenus par un Traefik dans Docker, lui AJOUTE une route vers les potes (un
+#      fichier de règles, ou un petit conteneur relais), vérifie que l'adresse répond, et retire
+#      tout s'il n'y arrive pas. Les routes et réglages existants de Traefik ne sont pas touchés.
+#      Tout autre cas : il ne touche à rien et affiche un diagnostic.
 #
 # Inscription ouverte à tous, avec vérification de l'adresse par courriel : ajouter INSCRIPTION=courriel.
 # Le script demande alors, dans le terminal, l'adresse d'envoi et son mot de passe (pour Gmail : un
@@ -27,7 +31,8 @@ BRANCHE="${BRANCHE:-potes}"
 NOM="${NOM:-Les potes}"
 DOMAINE="${DOMAINE:-}"
 PORT="${PORT:-8787}"
-ECOUTE="${ECOUTE:-127.0.0.1}"   # adresse d'écoute ; autre chose seulement derrière un proxy qui ne peut pas joindre 127.0.0.1
+ECOUTE_VOULUE="${ECOUTE:-}"     # adresse d'écoute imposée ; vide : 127.0.0.1, ou celle qui convient au Traefik en place
+ECOUTE="${ECOUTE:-127.0.0.1}"
 INSCRIPTION="${INSCRIPTION:-}"  # invitation ou courriel ; vide : le réglage déjà installé, sinon invitation
 SMTP_HOTE="${SMTP_HOTE:-smtp.gmail.com}"
 SMTP_PORT="${SMTP_PORT:-465}"
@@ -105,33 +110,76 @@ MAJ
 chmod 755 "$OUTIL"
 "$OUTIL"
 
-if [ "$INSCRIPTION" = courriel ]; then
-  dire "Courriels (inscription ouverte, adresse vérifiée par un code)"
+# ---------- HTTPS : qui tient les ports 80 et 443 ? (lecture seule ; la suite s'y adapte) ----------
+voie="aucune"; occupants=""
+T_METHODE=""; T_RAISON=""; T_CONTENEUR=""; T_RESEAU=""; T_PASSERELLE=""; T_SOUS_RESEAU=""; T_ENTREE=""; T_RESOLVEUR=""; T_DOSSIER=""; T_PAREFEU=""
+if [ -n "$DOMAINE" ]; then
+  occupants="$( { ss -ltnpH 2>/dev/null || true; } | awk '$4 ~ /:(80|443)$/' | { grep -o '"[^"]*"' || true; } | tr -d '"' | sort -u | tr '\n' ' ')"
+  # Un port publié par Docker n'a pas toujours de programme à l'écoute visible : on le demande aussi à Docker.
+  if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Ports}}' 2>/dev/null | grep -Eq ':(80|443)->'; then
+    case "$occupants" in *docker*) ;; *) occupants="${occupants}docker ";; esac
+  fi
+  if [ -z "$occupants" ] || [ "$occupants" = "caddy " ]; then
+    voie="caddy"
+  elif command -v docker >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+    dire "Ports 80/443 déjà tenus par : $occupants: lecture des réglages de Traefik"
+    while IFS='=' read -r cle valeur; do
+      case "$cle" in
+        METHODE) T_METHODE="$valeur";; RAISON) T_RAISON="$valeur";; CONTENEUR) T_CONTENEUR="$valeur";;
+        RESEAU) T_RESEAU="$valeur";; PASSERELLE) T_PASSERELLE="$valeur";; SOUS_RESEAU) T_SOUS_RESEAU="$valeur";;
+        ENTREE) T_ENTREE="$valeur";; RESOLVEUR) T_RESOLVEUR="$valeur";; DOSSIER) T_DOSSIER="$valeur";;
+      esac
+    done < <(python3 "$BASE/depot/serveur/traefik-plan.py" 2>/dev/null || true)
+    if [ "$T_METHODE" = fichier ] || [ "$T_METHODE" = relais ]; then
+      voie="traefik"
+      echo "Traefik trouvé (conteneur $T_CONTENEUR) : entrée $T_ENTREE, certificats « $T_RESOLVEUR », méthode « $T_METHODE »."
+      # Traefik, dans son conteneur, ne voit pas 127.0.0.1 du serveur : le service écoute sur
+      # l'adresse du serveur dans le réseau Docker de Traefik (injoignable depuis Internet).
+      [ -z "$ECOUTE_VOULUE" ] && ECOUTE="$T_PASSERELLE"
+    else
+      echo "Branchement automatique impossible : ${T_RAISON:-cas non reconnu}."
+    fi
+  fi
+fi
+
+# Demande l'adresse d'envoi et son mot de passe, les enregistre et envoie un courriel d'essai.
+# Renvoie 1 (sans rien garder) si ce n'est pas possible maintenant : l'appli s'installe alors
+# « sur invitation », et relancer la même commande plus tard suffit.
+courriel_reporte=""
+regler_courriels() {
+  local adresse="" secret="" destinataire
   mkdir -p "$REGLAGES"; chmod 700 "$REGLAGES"
   if [ -s "$COURRIEL" ] && [ -z "${SMTP_REFAIRE:-}" ]; then
     echo "Réglages d'envoi déjà enregistrés dans $COURRIEL (SMTP_REFAIRE=1 pour les redemander)."
   else
     if ! { : < /dev/tty; } 2>/dev/null; then
-      echo "Il faut un terminal pour saisir le mot de passe d'envoi : connecte-toi d'abord avec ssh,"
-      echo "puis relance cette commande dans la session ouverte."
-      exit 1
+      echo "Il faut un terminal pour saisir le mot de passe d'envoi (ssh -t, ou la commande lancée après « ssh »)."
+      return 1
     fi
     echo "Relais d'envoi : $SMTP_HOTE (port $SMTP_PORT)."
     if [ "$SMTP_HOTE" = smtp.gmail.com ]; then
       echo "Avec Gmail, il faut un « mot de passe d'application » (16 lettres), pas ton mot de passe habituel :"
       echo "  https://myaccount.google.com/apppasswords   (la validation en deux étapes doit être activée)"
+      echo "Pas encore prêt ? Appuie sur Entrée sans rien écrire : l'appli s'installe quand même."
     fi
-    adresse=""; secret=""
     printf "Adresse d'envoi (exemple : prenom@gmail.com) : " > /dev/tty
-    IFS= read -r adresse < /dev/tty
+    IFS= read -r adresse < /dev/tty || true
     adresse="$(printf '%s' "$adresse" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
-    case "$adresse" in *[!a-z0-9._%+@-]*|*@*@*|"") echo "Ce n'est pas une adresse de courriel."; exit 1;; *@*.*) ;; *) echo "Ce n'est pas une adresse de courriel."; exit 1;; esac
+    [ -n "$adresse" ] || { echo "Pas d'adresse donnée."; return 1; }
+    case "$adresse" in
+      *[!a-z0-9._%+@-]*|*@*@*) echo "« $adresse » n'est pas une adresse de courriel."; return 1;;
+      *@*.*) ;;
+      *) echo "« $adresse » n'est pas une adresse de courriel."; return 1;;
+    esac
     printf "Mot de passe d'envoi (rien ne s'affiche pendant la saisie) : " > /dev/tty
-    IFS= read -rs secret < /dev/tty
+    IFS= read -rs secret < /dev/tty || true
     echo > /dev/tty
     # Google affiche le mot de passe d'application par groupes de 4 : les espaces n'en font pas partie.
     [ "$SMTP_HOTE" = smtp.gmail.com ] && secret="$(printf '%s' "$secret" | tr -d '[:space:]')"
-    case "$secret" in ""|*[\"\\\$\`]*|*$'\n'*) echo "Mot de passe vide, ou avec un guillemet, une barre oblique inverse ou un dollar : non pris en charge."; exit 1;; esac
+    case "$secret" in
+      "") echo "Pas de mot de passe donné."; return 1;;
+      *[\"\\\$\`]*|*$'\n'*) echo "Mot de passe avec un guillemet, une barre oblique inverse ou un dollar : non pris en charge."; return 1;;
+    esac
     ( umask 077
       cat > "$COURRIEL" <<REGLAGES
 # Réglages d'envoi des courriels des potes. Lisible par root seulement ; relu à chaque démarrage du service.
@@ -151,10 +199,18 @@ REGLAGES
   if ( set -a; . "$COURRIEL"; NOM="$NOM"; "$NODE" "$BASE/depot/serveur/serveur.js" --essai-courriel "$destinataire" ); then
     echo "Regarde dans cette boîte : le message doit y être (peut-être dans les indésirables)."
   else
-    mv "$COURRIEL" "$COURRIEL.refuse"
-    echo "L'envoi a échoué : les réglages ne sont pas gardés. Vérifie l'adresse et le mot de passe"
-    echo "(pour Gmail : un mot de passe d'application, validation en deux étapes activée), puis relance."
-    exit 1
+    rm -f "$COURRIEL"
+    echo "L'envoi a échoué : ces réglages ne sont pas gardés. Vérifie l'adresse et le mot de passe"
+    echo "(pour Gmail : un mot de passe d'application, validation en deux étapes activée)."
+    return 1
+  fi
+}
+if [ "$INSCRIPTION" = courriel ]; then
+  dire "Courriels (inscription ouverte, adresse vérifiée par un code)"
+  if ! regler_courriels; then
+    INSCRIPTION=invitation; courriel_reporte=oui
+    echo "L'appli s'installe « sur invitation » pour l'instant. Relance la même commande quand le mot de"
+    echo "passe d'envoi sera prêt : rien ne sera perdu, et l'inscription par courriel s'ouvrira."
   fi
 fi
 
@@ -162,7 +218,7 @@ dire "Service"
 cat > "$UNITES/potes.service" <<UNITE
 [Unit]
 Description=Les potes (sorties en montagne)
-After=network.target
+After=network.target docker.service
 
 [Service]
 User=potes
@@ -217,54 +273,140 @@ done
 curl -fsS "http://$ECOUTE:$PORT/api/etat" >/dev/null || { echo "Le service ne répond pas. Voir : journalctl -u potes -n 40"; exit 1; }
 echo "Le service répond sur $ECOUTE:$PORT."
 
+# ---------- Branchement sur un Traefik déjà en place (voir traefik-plan.py) ----------
+# On AJOUTE une route ; rien de ce que Traefik sert déjà n'est modifié.
+REGLE_PAREFEU=""
+brancher_traefik() {
+  if [ "$T_PASSERELLE" != 127.0.0.1 ] && [ -n "$T_SOUS_RESEAU" ] && command -v ufw >/dev/null 2>&1 \
+     && ufw status 2>/dev/null | grep -q '^Status: active'; then
+    # Pare-feu actif : il bloquerait Traefik (dans son réseau Docker) vers le service. On n'ouvre que ce chemin-là.
+    REGLE_PAREFEU="from $T_SOUS_RESEAU to $T_PASSERELLE port $PORT proto tcp"
+    # shellcheck disable=SC2086
+    ufw allow $REGLE_PAREFEU >/dev/null
+    echo "Pare-feu : accès au port $PORT ouvert pour le réseau Docker de Traefik seulement ($T_SOUS_RESEAU)."
+  fi
+  if [ "$T_METHODE" = fichier ]; then
+    cat > "$T_DOSSIER/potes.yml" <<REGLE
+# Route vers « les potes », posée par serveur/installer.sh. Supprimer ce fichier retire la route.
+http:
+  routers:
+    potes:
+      rule: "Host(\`$DOMAINE\`)"
+      entryPoints:
+        - $T_ENTREE
+      service: potes
+      tls:
+        certResolver: $T_RESOLVEUR
+  services:
+    potes:
+      loadBalancer:
+        servers:
+          - url: "http://$T_PASSERELLE:$PORT"
+REGLE
+    echo "Route ajoutée : $T_DOSSIER/potes.yml"
+  else
+    docker rm -f potes-relais >/dev/null 2>&1 || true
+    docker run -d --name potes-relais --restart unless-stopped --network "$T_RESEAU" \
+      --label traefik.enable=true \
+      --label "traefik.http.routers.potes.rule=Host(\`$DOMAINE\`)" \
+      --label "traefik.http.routers.potes.entrypoints=$T_ENTREE" \
+      --label traefik.http.routers.potes.tls=true \
+      --label "traefik.http.routers.potes.tls.certresolver=$T_RESOLVEUR" \
+      --label "traefik.http.services.potes.loadbalancer.server.port=$PORT" \
+      --label "traefik.docker.network=$T_RESEAU" \
+      alpine/socat "TCP-LISTEN:$PORT,fork,reuseaddr" "TCP:$T_PASSERELLE:$PORT" >/dev/null
+    echo "Route ajoutée : conteneur relais « potes-relais » dans le réseau Docker $T_RESEAU."
+  fi
+}
+debrancher_traefik() {
+  if [ "$T_METHODE" = fichier ]; then rm -f "$T_DOSSIER/potes.yml"; else docker rm -f potes-relais >/dev/null 2>&1 || true; fi
+  # shellcheck disable=SC2086
+  [ -z "$REGLE_PAREFEU" ] || ufw delete allow $REGLE_PAREFEU >/dev/null 2>&1 || true
+  if [ -z "$ECOUTE_VOULUE" ] && [ "$ECOUTE" != 127.0.0.1 ]; then
+    sed -i 's/^Environment=HOST=.*/Environment=HOST=127.0.0.1/' "$UNITES/potes.service"
+    systemctl daemon-reload; systemctl restart potes.service
+  fi
+}
+# L'adresse publique répond-elle ?  0 : oui, certificat valable.  1 : la route marche, pas encore le certificat.  2 : rien.
+verifier_https() {
+  local i
+  for i in $(seq 1 "${ATTENTE_HTTPS:-45}"); do
+    curl -fsS -m 8 --resolve "$DOMAINE:443:127.0.0.1" "https://$DOMAINE/api/etat" 2>/dev/null | grep -q '"ok":true' && return 0
+    sleep 2
+  done
+  # Dernier regard sans vérifier le certificat, seulement pour distinguer « pas de route » de « pas encore de certificat ».
+  curl -fsSk -m 8 --resolve "$DOMAINE:443:127.0.0.1" "https://$DOMAINE/api/etat" 2>/dev/null | grep -q '"ok":true' && return 1
+  return 2
+}
+
 dire "HTTPS"
 https="non"
 if [ -z "$DOMAINE" ]; then
   echo "Pas de DOMAINE donné : HTTPS non configuré."
-else
-  occupants="$( { ss -ltnpH 2>/dev/null || true; } | awk '$4 ~ /:(80|443)$/' | { grep -o '"[^"]*"' || true; } | tr -d '"' | sort -u | tr '\n' ' ')"
-  if [ -n "$occupants" ] && [ "$occupants" != "caddy " ]; then
-    echo "Les ports 80/443 sont déjà tenus par : $occupants"
-    echo "Je ne touche pas à ce programme. Il faut lui ajouter une règle qui renvoie"
-    echo "https://$DOMAINE vers http://127.0.0.1:$PORT (dis-moi lequel c'est, je te donne la règle)."
+elif [ "$voie" = traefik ]; then
+  brancher_traefik
+  echo "Attente de la réponse de https://$DOMAINE (le certificat peut demander une minute)…"
+  etat=0; verifier_https || etat=$?
+  # En essai (RACINE), il n'y a pas de vrai nom de domaine : la route suffit.
+  [ "$etat" = 1 ] && [ -n "$RACINE" ] && etat=0
+  if [ "$etat" = 0 ]; then
+    https="oui"
+    echo "https://$DOMAINE répond, avec un certificat valable."
+  elif [ "$etat" = 1 ]; then
+    https="certificat"
+    echo "La route fonctionne, mais Traefik n'a pas encore de certificat valable pour $DOMAINE."
+    echo "Ce que dit Traefik à ce sujet :"
+    docker logs --since 10m "$T_CONTENEUR" 2>&1 | grep -iE 'acme|certificate|challenge' | tail -6 | cut -c1-300 || true
   else
-    command -v caddy >/dev/null 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq caddy
-    fichier="$RACINE/etc/caddy/Caddyfile"
-    mkdir -p "$(dirname "$fichier")"
-    if grep -q "# potes : début" "$fichier" 2>/dev/null; then
-      echo "Caddy connaît déjà les potes."
-    else
-      # Le fichier fourni d'origine ne sert qu'une page de bienvenue sur le port 80 : on le remplace.
-      # Un fichier déjà personnalisé est gardé tel quel, notre bloc s'ajoute à la fin.
-      if [ -f "$fichier" ] && grep -Eq '^[[:space:]]*:80[[:space:]]*\{' "$fichier" && ! grep -Eq 'reverse_proxy|^[a-z0-9.-]+\.[a-z]+' "$fichier"; then
-        cp "$fichier" "$fichier.avant-potes"; : > "$fichier"
-      elif [ -f "$fichier" ]; then
-        cp "$fichier" "$fichier.avant-potes"
-      fi
-      cat >> "$fichier" <<CADDY
+    echo "L'adresse ne répond pas à travers Traefik : je retire la route, le serveur est remis comme avant."
+    debrancher_traefik
+    bash "$BASE/depot/serveur/diagnostic-complet.sh" 2>&1 || true
+  fi
+elif [ "$voie" = caddy ]; then
+  command -v caddy >/dev/null 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq caddy
+  fichier="$RACINE/etc/caddy/Caddyfile"
+  mkdir -p "$(dirname "$fichier")"
+  if grep -q "# potes : début" "$fichier" 2>/dev/null; then
+    echo "Caddy connaît déjà les potes."
+  else
+    # Le fichier fourni d'origine ne sert qu'une page de bienvenue sur le port 80 : on le remplace.
+    # Un fichier déjà personnalisé est gardé tel quel, notre bloc s'ajoute à la fin.
+    if [ -f "$fichier" ] && grep -Eq '^[[:space:]]*:80[[:space:]]*\{' "$fichier" && ! grep -Eq 'reverse_proxy|^[a-z0-9.-]+\.[a-z]+' "$fichier"; then
+      cp "$fichier" "$fichier.avant-potes"; : > "$fichier"
+    elif [ -f "$fichier" ]; then
+      cp "$fichier" "$fichier.avant-potes"
+    fi
+    cat >> "$fichier" <<CADDY
 
 # potes : début
 $DOMAINE {
 	encode zstd gzip
-	reverse_proxy 127.0.0.1:$PORT
+	reverse_proxy $ECOUTE:$PORT
 }
 # potes : fin
 CADDY
-      if caddy validate --config "$fichier" --adapter caddyfile >/dev/null 2>&1; then
-        systemctl enable --quiet --now caddy
-        systemctl reload caddy
-      else
-        echo "Caddy refuse la configuration : je remets l'ancienne."
-        [ -f "$fichier.avant-potes" ] && cp "$fichier.avant-potes" "$fichier"
-        exit 1
-      fi
+    if caddy validate --config "$fichier" --adapter caddyfile >/dev/null 2>&1; then
+      systemctl enable --quiet --now caddy
+      systemctl reload caddy
+    else
+      echo "Caddy refuse la configuration : je remets l'ancienne."
+      [ -f "$fichier.avant-potes" ] && cp "$fichier.avant-potes" "$fichier"
+      exit 1
     fi
-    https="oui"
   fi
+  https="oui"
+else
+  echo "Les ports 80/443 sont déjà tenus par : $occupants"
+  echo "Je ne touche pas à ce programme${T_RAISON:+ ($T_RAISON)}. Voici l'état du serveur, à transmettre :"
+  bash "$BASE/depot/serveur/diagnostic-complet.sh" 2>&1 || true
 fi
 
 dire "Terminé"
-if [ "$https" = oui ]; then echo "Adresse de l'appli : https://$DOMAINE"; else echo "Le service tourne, mais n'est pas encore joignable de l'extérieur en HTTPS."; fi
+case "$https" in
+  oui) echo "Adresse de l'appli : https://$DOMAINE";;
+  certificat) echo "Adresse de l'appli : https://$DOMAINE (certificat pas encore valable : voir plus haut).";;
+  *) echo "Le service tourne, mais n'est pas encore joignable de l'extérieur en HTTPS.";;
+esac
 if [ -f "$DONNEES/code-admin.txt" ]; then
   echo "Code administrateur (à usage unique, pour créer ton compte) : $(tr -d '\n' < "$DONNEES/code-admin.txt" | awk '{print $NF}')"
 else
@@ -272,6 +414,8 @@ else
 fi
 if [ "$INSCRIPTION" = courriel ]; then
   echo "Inscription : ouverte à tous, avec une adresse de courriel vérifiée par un code."
+elif [ -n "$courriel_reporte" ]; then
+  echo "Inscription : sur invitation POUR L'INSTANT (les courriels ne sont pas encore réglés : relancer la commande)."
 else
   echo "Inscription : sur invitation (codes créés par un administrateur dans l'appli)."
 fi
