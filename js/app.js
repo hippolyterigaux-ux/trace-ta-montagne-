@@ -1,0 +1,1174 @@
+// GPS Rando : interface, carte, GPS et guidage.
+
+import { distance, bearing, angleDiff, cardinal, circleRing } from './geo.js';
+import { parseGpx, buildGpx } from './gpx.js';
+import { buildTrack, reversePoints, progress, estimateTime, geoidHeight, at } from './nav.js';
+import { BASEMAPS, OVERLAYS, offlinePlan, downloadTiles, cacheStats, clearTiles } from './maps.js';
+import { store } from './store.js';
+import { speak, beep, vibrate, unlockAudio, setVoiceEnabled, sayDistance } from './voice.js';
+
+const $ = (id) => document.getElementById(id);
+const maplibregl = window.maplibregl;
+
+// ---------------------------------------------------------------- Réglages
+
+const DEFAULTS = {
+  basemap: 'ign-scan25',
+  overlays: ['ign-pentes'],
+  threshold: 50, // m : écart à partir duquel on est « hors trace »
+  voice: true,
+  turns: true,
+  statusEvery: 0, // min, 0 = jamais
+  up: 350, // m/h
+  down: 1500, // m/h
+  flat: 4, // km/h
+  geoid: 'auto',
+  buffer: 2000,
+  offlineZoom: 16,
+};
+
+function loadSettings() {
+  try {
+    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('reglages') || '{}') };
+  } catch {
+    return { ...DEFAULTS };
+  }
+}
+function saveSettings() {
+  try {
+    localStorage.setItem('reglages', JSON.stringify(settings));
+  } catch {}
+}
+const settings = loadSettings();
+setVoiceEnabled(settings.voice);
+
+// -------------------------------------------------------------------- État
+
+const state = {
+  meta: null, // { name, points, waypoints } tel qu'enregistré
+  track: null, // trace préparée pour le guidage
+  navigating: false,
+  follow: 'free', // free | north | heading
+  pos: null, // dernière position GPS
+  heading: null, // direction du regard / du déplacement (degrés)
+  compass: null, // { deg, t } boussole du téléphone
+  lastMove: null, // position de référence pour déduire le cap du déplacement
+  prog: null,
+  hint: null,
+  reached: false, // la trace a été rejointe au moins une fois
+  off: false,
+  offCount: 0,
+  lastOffSpeech: 0,
+  arrived: false,
+  said: new Set(), // annonces déjà faites (virages, points de passage)
+  lastStatus: 0,
+  rec: [], // parcours enregistré
+  recStart: 0,
+  watchId: null,
+  wakeLock: null,
+  expanded: false,
+};
+
+// ------------------------------------------------------------------- Carte
+
+function rasterStyle() {
+  const style = { version: 8, sources: {}, layers: [] };
+  style.layers.push({ id: 'fond', type: 'background', paint: { 'background-color': '#dfe5ea' } });
+  for (const b of BASEMAPS) {
+    style.sources[b.id] = { type: 'raster', tiles: [b.url], tileSize: 256, maxzoom: b.maxzoom, attribution: b.attribution };
+    style.layers.push({
+      id: b.id, type: 'raster', source: b.id,
+      layout: { visibility: b.id === settings.basemap ? 'visible' : 'none' },
+    });
+  }
+  for (const o of OVERLAYS) {
+    style.sources[o.id] = { type: 'raster', tiles: [o.url], tileSize: 256, maxzoom: o.maxzoom, attribution: o.attribution };
+    style.layers.push({
+      id: o.id, type: 'raster', source: o.id,
+      paint: { 'raster-opacity': o.opacity },
+      layout: { visibility: settings.overlays.includes(o.id) ? 'visible' : 'none' },
+    });
+  }
+  return style;
+}
+
+const map = new maplibregl.Map({
+  container: 'map',
+  style: rasterStyle(),
+  center: [6.87, 44.72], // Queyras
+  zoom: 10.5,
+  minZoom: 5,
+  maxZoom: 18,
+  maxPitch: 0,
+  pitchWithRotate: false,
+  dragRotate: false,
+  attributionControl: false,
+  fadeDuration: 0,
+});
+map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+map.touchZoomRotate.disableRotation();
+map.keyboard.disableRotation();
+window.__map = map; // pour les tests
+
+const emptyLine = { type: 'Feature', geometry: { type: 'LineString', coordinates: [] }, properties: {} };
+const emptyPoly = { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[]] }, properties: {} };
+
+const mapReady = new Promise((resolve) => map.on('load', resolve));
+mapReady.then(() => {
+  // Chevron indiquant le sens de la trace.
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d');
+  g.lineWidth = 5;
+  g.lineCap = g.lineJoin = 'round';
+  g.strokeStyle = '#fff';
+  g.beginPath();
+  g.moveTo(11, 7);
+  g.lineTo(21, 16);
+  g.lineTo(11, 25);
+  g.stroke();
+  map.addImage('chevron', g.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
+
+  for (const id of ['acc', 'track', 'done', 'rec']) {
+    map.addSource(id, { type: 'geojson', data: id === 'acc' ? emptyPoly : emptyLine });
+  }
+  map.addLayer({ id: 'acc', type: 'fill', source: 'acc', paint: { 'fill-color': '#1e6eff', 'fill-opacity': 0.13 } });
+  map.addLayer({
+    id: 'rec', type: 'line', source: 'rec',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#111', 'line-width': 3, 'line-dasharray': [0.2, 2] },
+  });
+  const line = { 'line-cap': 'round', 'line-join': 'round' };
+  map.addLayer({ id: 'track-bord', type: 'line', source: 'track', layout: line, paint: { 'line-color': '#fff', 'line-width': 9 } });
+  map.addLayer({ id: 'track', type: 'line', source: 'track', layout: line, paint: { 'line-color': '#0a4fd8', 'line-width': 5.5 } });
+  map.addLayer({ id: 'done', type: 'line', source: 'done', layout: line, paint: { 'line-color': '#7d8a99', 'line-width': 5.5 } });
+  map.addLayer({
+    id: 'sens', type: 'symbol', source: 'track',
+    layout: {
+      'symbol-placement': 'line', 'symbol-spacing': 90,
+      'icon-image': 'chevron', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+    },
+  });
+});
+
+function setSource(id, data) {
+  mapReady.then(() => map.getSource(id)?.setData(data));
+}
+
+// Marqueur de position
+const meEl = document.createElement('div');
+meEl.className = 'me no-heading';
+meEl.innerHTML = '<div class="cone"></div><div class="dot"></div>';
+const meMarker = new maplibregl.Marker({ element: meEl, rotationAlignment: 'map', pitchAlignment: 'map' });
+let meOnMap = false;
+let pins = [];
+
+map.on('dragstart', () => setFollow('free'));
+// Un zoom fait au doigt prime sur le zoom automatique.
+map.on('zoomstart', (e) => {
+  if (e.originalEvent) zoomTarget = null;
+});
+
+// À ce zoom, la carte affiche les tuiles de niveau 16 (la résolution d'origine
+// de la TOP 25) légèrement réduites : net sur les écrans de téléphone.
+const FOLLOW_ZOOM = 14.6;
+let startingNav = false;
+let zoomTarget = null; // zoom à atteindre tant que l'utilisateur n'a pas zoomé lui-même
+
+function setFollow(mode) {
+  state.follow = mode;
+  $('btn-follow').dataset.mode = mode;
+  if (mode === 'north') map.easeTo({ bearing: 0, duration: 300 });
+  if (mode === 'free') zoomTarget = null;
+  else {
+    if (map.getZoom() < 13.6 || startingNav) zoomTarget = FOLLOW_ZOOM;
+    recenter(true);
+  }
+}
+
+function recenter(first = false) {
+  if (state.follow === 'free' || !state.pos) return;
+  const opts = { center: [state.pos.lon, state.pos.lat], duration: first ? 500 : 900, easing: (t) => t };
+  if (zoomTarget != null) {
+    if (Math.abs(map.getZoom() - zoomTarget) < 0.03) zoomTarget = null;
+    else opts.zoom = zoomTarget;
+  }
+  if (state.follow === 'heading' && state.heading != null) opts.bearing = state.heading;
+  if (state.follow === 'north') opts.bearing = 0;
+  // Position un peu sous le centre : on voit plus loin devant soi.
+  opts.padding = mapPadding();
+  map.easeTo(opts);
+}
+
+function mapPadding() {
+  const bottom = $('panel').offsetHeight;
+  const top = $('guide').hidden ? 0 : $('guide').offsetHeight;
+  return { top, bottom, left: 0, right: 0 };
+}
+
+function layoutMap() {
+  document.documentElement.style.setProperty('--map-pad', `${$('panel').offsetHeight}px`);
+}
+
+// ------------------------------------------------------------------- Trace
+
+async function setTrack(meta, { fit = true, save = true } = {}) {
+  state.meta = meta;
+  state.track = meta ? buildTrack(meta.points, meta.waypoints) : null;
+  state.hint = null;
+  state.prog = null;
+  state.reached = false;
+  state.off = false;
+  state.arrived = false;
+  state.said.clear();
+  if (save) {
+    if (meta) await store.set('trace', meta);
+    else await store.del('trace');
+  }
+
+  pins.forEach((p) => p.remove());
+  pins = [];
+  const tr = state.track;
+  setSource('done', emptyLine);
+  if (!tr) {
+    setSource('track', emptyLine);
+    render();
+    return;
+  }
+  const coords = tr.points.map((p) => [p.lon, p.lat]);
+  setSource('track', { type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: {} });
+
+  const pin = (p, label, cls) => {
+    const el = document.createElement('div');
+    el.className = `pin ${cls}`;
+    el.textContent = label;
+    pins.push(new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -6] }).setLngLat([p.lon, p.lat]).addTo(map));
+  };
+  for (const w of tr.waypoints) pin(w, w.name, '');
+  pin(tr.points[tr.n - 1], 'Arrivée', 'end');
+  pin(tr.points[0], 'Départ', 'start');
+
+  render();
+  if (fit) {
+    const b = new maplibregl.LngLatBounds();
+    coords.forEach((c) => b.extend(c));
+    const pad = mapPadding();
+    mapReady.then(() =>
+      map.fitBounds(b, {
+        padding: { top: pad.top + 70, bottom: pad.bottom + 40, left: 40, right: 70 },
+        maxZoom: 15, duration: 0, bearing: 0,
+      }),
+    );
+    setFollow('free');
+  }
+}
+
+async function loadFile(file) {
+  try {
+    const text = await file.text();
+    const gpx = parseGpx(text);
+    const name = gpx.name || file.name.replace(/\.gpx$/i, '');
+    if (state.navigating) stopNav();
+    await setTrack({ name, points: gpx.points, waypoints: gpx.waypoints });
+    closeSheets();
+    toast(`Trace chargée : ${fmtKm(state.track.total)}, ${Math.round(state.track.totalUp)} m de D+`);
+  } catch (e) {
+    toast(e.message || 'Impossible de lire ce fichier.');
+  }
+}
+
+// --------------------------------------------------------------------- GPS
+
+function startGps() {
+  if (state.watchId != null) return;
+  if (!navigator.geolocation) {
+    toast("Ce navigateur ne donne pas accès au GPS.");
+    return;
+  }
+  state.watchId = navigator.geolocation.watchPosition(onPosition, onGpsError, {
+    enableHighAccuracy: true,
+    maximumAge: 1000,
+    timeout: 30000,
+  });
+}
+
+function onGpsError(err) {
+  if (err.code === 1) {
+    toast("Localisation refusée. Autorise-la pour ce site dans les réglages du téléphone.", 8000);
+    if (state.watchId != null) navigator.geolocation.clearWatch(state.watchId);
+    state.watchId = null;
+    setFollow('free');
+  }
+  render();
+}
+
+const isAndroid = /Android/i.test(navigator.userAgent);
+
+function correctedAltitude(c) {
+  if (c.altitude == null) return null;
+  const apply = settings.geoid === 'on' || (settings.geoid === 'auto' && isAndroid);
+  if (!apply) return c.altitude;
+  const h = geoidHeight(c.latitude, c.longitude);
+  return h == null ? c.altitude : c.altitude - h;
+}
+
+function onPosition(p) {
+  const c = p.coords;
+  const pos = {
+    lat: c.latitude,
+    lon: c.longitude,
+    acc: c.accuracy ?? null,
+    alt: correctedAltitude(c),
+    speed: c.speed != null && c.speed >= 0 ? c.speed : null,
+    t: p.timestamp || Date.now(),
+  };
+
+  // Cap : la route GPS dès qu'on avance franchement, sinon la boussole,
+  // sinon le cap déduit des dernières positions.
+  if (c.heading != null && !Number.isNaN(c.heading) && pos.speed != null && pos.speed >= 1.5) {
+    state.heading = c.heading;
+  } else if (state.compass && Date.now() - state.compass.t < 3000) {
+    state.heading = state.compass.deg;
+  }
+  if (!state.lastMove) state.lastMove = pos;
+  else {
+    const d = distance(state.lastMove.lat, state.lastMove.lon, pos.lat, pos.lon);
+    if (d >= Math.max(12, (pos.acc || 0) * 0.8)) {
+      const hasBetter = (pos.speed != null && pos.speed >= 1.5 && c.heading != null) || (state.compass && Date.now() - state.compass.t < 3000);
+      if (!hasBetter) state.heading = bearing(state.lastMove.lat, state.lastMove.lon, pos.lat, pos.lon);
+      state.lastMove = pos;
+    }
+  }
+
+  state.pos = pos;
+  drawMe();
+  if (state.navigating) {
+    record(pos);
+    guide();
+  }
+  recenter();
+  render();
+}
+
+function drawMe() {
+  const pos = state.pos;
+  if (!pos) return;
+  meMarker.setLngLat([pos.lon, pos.lat]);
+  if (!meOnMap) {
+    meMarker.addTo(map);
+    meOnMap = true;
+  }
+  meEl.classList.toggle('no-heading', state.heading == null);
+  meEl.classList.remove('stale');
+  if (state.heading != null) meMarker.setRotation(state.heading);
+  setSource(
+    'acc',
+    pos.acc && pos.acc > 8
+      ? { type: 'Feature', geometry: { type: 'Polygon', coordinates: [circleRing(pos.lat, pos.lon, pos.acc)] }, properties: {} }
+      : emptyPoly,
+  );
+}
+
+// Boussole du téléphone
+function onOrientation(e) {
+  let deg = null;
+  if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) {
+    deg = e.webkitCompassHeading; // iPhone
+  } else if (e.absolute && e.alpha != null) {
+    deg = 360 - e.alpha; // Android
+  }
+  if (deg == null) return;
+  deg = (deg + (screen.orientation?.angle || 0) + 360) % 360;
+  // Lissage pour éviter que la flèche ne tremble.
+  if (state.compass) deg = (state.compass.deg + angleDiff(deg, state.compass.deg) * 0.25 + 360) % 360;
+  state.compass = { deg, t: Date.now() };
+}
+
+let compassStarted = false;
+async function startCompass() {
+  if (compassStarted) return;
+  compassStarted = true;
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const res = await DeviceOrientationEvent.requestPermission(); // iPhone : demande à l'utilisateur
+      if (res !== 'granted') return;
+    }
+    window.addEventListener('deviceorientationabsolute', onOrientation, true);
+    window.addEventListener('deviceorientation', onOrientation, true);
+  } catch {}
+}
+
+// Rafraîchit la flèche avec la boussole entre deux positions GPS.
+setInterval(() => {
+  if (!state.pos) return;
+  const stale = Date.now() - state.pos.t > 15000;
+  meEl.classList.toggle('stale', stale);
+  const slow = state.pos.speed == null || state.pos.speed < 1.5;
+  if (slow && state.compass && Date.now() - state.compass.t < 3000) {
+    if (state.heading == null || Math.abs(angleDiff(state.compass.deg, state.heading)) > 3) {
+      state.heading = state.compass.deg;
+      drawMe();
+      if (state.navigating) renderGuide();
+      if (state.follow === 'heading') recenter();
+    }
+  }
+  if (stale && state.navigating) renderGuide();
+}, 500);
+
+// ----------------------------------------------------------------- Guidage
+
+async function startNav() {
+  if (!state.track) return;
+  unlockAudio();
+  startCompass();
+  startGps();
+  requestWakeLock();
+  try {
+    navigator.storage?.persist?.();
+  } catch {}
+
+  state.navigating = true;
+  state.hint = null;
+  state.reached = false;
+  state.off = false;
+  state.offCount = 0;
+  state.arrived = false;
+  state.said.clear();
+  state.lastStatus = Date.now();
+  state.expanded = false;
+  document.body.classList.add('navigating');
+
+  // On reprend l'enregistrement s'il date de moins de 12 h, sinon on repart de zéro.
+  const saved = await store.get('parcours');
+  if (saved && saved.points?.length && Date.now() - saved.points[saved.points.length - 1].t < 12 * 3600e3) {
+    state.rec = saved.points;
+    state.recStart = saved.start;
+  } else {
+    state.rec = [];
+    state.recStart = Date.now();
+  }
+  drawRec();
+
+  const tr = state.track;
+  speak(
+    `Guidage démarré. ${sayDistance(tr.total)}` + (tr.hasEle ? `, ${Math.round(tr.totalUp / 10) * 10} mètres de dénivelé positif.` : '.'),
+  );
+  render();
+  startingNav = true;
+  setFollow(state.compass || state.heading != null ? 'heading' : 'north');
+  startingNav = false;
+  if (state.pos) guide();
+}
+
+function stopNav() {
+  state.navigating = false;
+  state.off = false;
+  document.body.classList.remove('navigating');
+  releaseWakeLock();
+  window.speechSynthesis?.cancel();
+  store.set('parcours', { start: state.recStart, points: state.rec });
+  setSource('done', emptyLine);
+  if (state.track) {
+    setSource('track', {
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: state.track.points.map((p) => [p.lon, p.lat]) },
+      properties: {},
+    });
+  }
+  map.easeTo({ bearing: 0, duration: 300 });
+  setFollow('free');
+  render();
+}
+
+function guide() {
+  const tr = state.track;
+  const pos = state.pos;
+  if (!tr || !pos) return;
+  const thr = settings.threshold;
+  const pr = progress(tr, pos.lat, pos.lon, { hint: state.hint, lookahead: 60 });
+  state.prog = pr;
+  state.hint = pr.offset < Math.max(150, thr * 2) ? pr.s : null;
+  const now = Date.now();
+
+  // --- Sur la trace / hors trace ---
+  const sure = pr.offset > (pos.acc || 0); // l'écart dépasse l'incertitude du GPS
+  if (!state.reached) {
+    if (pr.offset <= thr) {
+      state.reached = true;
+      speak('Tu es sur la trace.');
+    } else if (!state.said.has('approche')) {
+      state.said.add('approche');
+      speak(`La trace est à ${sayDistance(pr.offset)}${sideText(pr.backBearing, true)}.`);
+    }
+  } else if (!state.off) {
+    state.offCount = pr.offset > thr && sure ? state.offCount + 1 : 0;
+    if (state.offCount >= 3) {
+      state.off = true;
+      state.lastOffSpeech = 0;
+    }
+  } else if (pr.offset < thr * 0.6) {
+    state.off = false;
+    state.offCount = 0;
+    beep([[660, 0.12], [880, 0.18]]);
+    speak('De retour sur la trace.', true);
+  }
+  if (state.off && now - state.lastOffSpeech > 40000) {
+    state.lastOffSpeech = now;
+    beep([[880, 0.18], [880, 0.18], [880, 0.3]]);
+    vibrate([300, 150, 300, 150, 500]);
+    speak(`Hors trace. La trace est à ${sayDistance(pr.offset)}${sideText(pr.backBearing, true)}.`, true);
+  }
+
+  // --- Annonces le long de la trace ---
+  if (state.reached && !state.off) {
+    if (settings.turns) {
+      tr.turns.forEach((turn, i) => {
+        const d = turn.s - pr.s;
+        if (d > 15 && d <= 80 && !state.said.has(`v${i}`)) {
+          state.said.add(`v${i}`);
+          speak(`Dans ${sayDistance(d)}, ${turnText(turn.angle)}.`);
+        }
+      });
+    }
+    tr.waypoints.forEach((w, i) => {
+      if (w.s == null) return;
+      const d = w.s - pr.s;
+      if (d > -20 && d <= 100 && !state.said.has(`w${i}`)) {
+        state.said.add(`w${i}`);
+        speak(d > 30 ? `${w.name} dans ${sayDistance(d)}.` : `${w.name}.`);
+      }
+    });
+    if (!state.arrived && pr.remaining < 30) {
+      state.arrived = true;
+      beep([[660, 0.15], [880, 0.15], [1100, 0.3]]);
+      speak('Tu es arrivé au bout de la trace.');
+    }
+    if (state.arrived && pr.remaining > 150) state.arrived = false;
+  }
+
+  // --- Point vocal régulier ---
+  if (settings.statusEvery > 0 && now - state.lastStatus > settings.statusEvery * 60000) {
+    state.lastStatus = now;
+    let msg = `Il reste ${sayDistance(pr.remaining)}`;
+    if (tr.hasEle) msg += ` et ${Math.round(pr.upLeft / 10) * 10} mètres de dénivelé positif`;
+    if (pos.alt != null) msg += `. Altitude ${Math.round(pos.alt / 10) * 10} mètres`;
+    speak(`${msg}.`);
+  }
+
+  // --- Partie déjà parcourue, en gris ---
+  if (state.reached && now - (guide.lastSplit || 0) > 4000) {
+    guide.lastSplit = now;
+    const i = Math.min(tr.n - 2, Math.max(0, indexOf(tr, pr.s)));
+    const here = [pr.snapLon, pr.snapLat];
+    const done = tr.points.slice(0, i + 1).map((p) => [p.lon, p.lat]);
+    done.push(here);
+    setSource('done', { type: 'Feature', geometry: { type: 'LineString', coordinates: done }, properties: {} });
+  }
+}
+
+function indexOf(tr, s) {
+  let lo = 0;
+  let hi = tr.n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (tr.dist[mid] <= s) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** « sur ta droite », « devant toi »… ou une direction cardinale si le cap est inconnu. */
+function sideText(brg, spoken = false) {
+  if (brg == null) return '';
+  if (state.heading == null) return spoken ? `, direction ${cardinal(brg)}` : ` · ${cardinal(brg, true)}`;
+  const d = angleDiff(brg, state.heading);
+  const a = Math.abs(d);
+  let txt;
+  if (a <= 25) txt = spoken ? 'devant toi' : 'devant';
+  else if (a >= 155) txt = spoken ? 'derrière toi' : 'derrière';
+  else txt = d > 0 ? (spoken ? 'sur ta droite' : 'à droite') : spoken ? 'sur ta gauche' : 'à gauche';
+  return spoken ? `, ${txt}` : ` · ${txt}`;
+}
+
+function turnText(angle) {
+  const side = angle > 0 ? 'droite' : 'gauche';
+  if (Math.abs(angle) >= 140) return `conversion à ${side}`;
+  if (Math.abs(angle) >= 100) return `la trace tourne franchement à ${side}`;
+  return `la trace tourne à ${side}`;
+}
+
+// ----------------------------------------------------------- Enregistrement
+
+function record(pos) {
+  if (pos.acc != null && pos.acc > 60) return;
+  const last = state.rec[state.rec.length - 1];
+  if (last && distance(last.lat, last.lon, pos.lat, pos.lon) < Math.max(6, (pos.acc || 0) / 3)) return;
+  state.rec.push({ lat: pos.lat, lon: pos.lon, ele: pos.alt, t: pos.t });
+  if (state.rec.length % 15 === 0) store.set('parcours', { start: state.recStart, points: state.rec });
+  drawRec();
+}
+
+function drawRec() {
+  setSource('rec', {
+    type: 'Feature',
+    geometry: { type: 'LineString', coordinates: state.rec.map((p) => [p.lon, p.lat]) },
+    properties: {},
+  });
+}
+
+async function exportRec() {
+  let points = state.rec;
+  let start = state.recStart;
+  if (!points.length) {
+    const saved = await store.get('parcours');
+    if (saved?.points?.length) ({ points, start } = saved);
+  }
+  if (!points || points.length < 2) {
+    toast('Aucun parcours enregistré pour le moment.');
+    return;
+  }
+  const d = new Date(start || points[0].t);
+  const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const name = `parcours-${stamp}`;
+  const file = new File([buildGpx(name, points)], `${name}.gpx`, { type: 'application/gpx+xml' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: name });
+      return;
+    }
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+
+// ---------------------------------------------------------- Écran allumé
+
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator && !state.wakeLock) {
+      state.wakeLock = await navigator.wakeLock.request('screen');
+      state.wakeLock.addEventListener('release', () => {
+        state.wakeLock = null;
+      });
+    }
+  } catch {}
+}
+function releaseWakeLock() {
+  try {
+    state.wakeLock?.release();
+  } catch {}
+  state.wakeLock = null;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    if (state.navigating) requestWakeLock();
+  } else if (state.navigating) {
+    store.set('parcours', { start: state.recStart, points: state.rec });
+  }
+});
+
+// ---------------------------------------------------------------- Affichage
+
+const fmtKm = (m) => (m >= 9950 ? `${Math.round(m / 1000)} km` : m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m)} m`);
+const fmtM = (m) => `${Math.round(m)} m`;
+function fmtDur(s) {
+  const min = Math.max(0, Math.round(s / 60));
+  if (min < 60) return `${min} min`;
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
+}
+const fmtClock = (ms) => new Date(ms).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const speeds = () => ({ up: settings.up, down: settings.down, flat: settings.flat });
+
+function render() {
+  const tr = state.track;
+  $('view-empty').hidden = !!tr;
+  $('view-ready').hidden = !tr || state.navigating;
+  $('view-nav').hidden = !state.navigating;
+  $('guide').hidden = !state.navigating;
+  document.querySelectorAll('[data-needs-track]').forEach((b) => (b.disabled = !tr));
+
+  if (tr && !state.navigating) {
+    $('ready-name').textContent = state.meta.name || 'Trace';
+    $('ready-dist').textContent = fmtKm(tr.total);
+    $('ready-up').textContent = tr.hasEle ? fmtM(tr.totalUp) : '–';
+    $('ready-down').textContent = tr.hasEle ? fmtM(tr.totalDown) : '–';
+    $('ready-time').textContent = fmtDur(estimateTime(tr.total, tr.totalUp, tr.totalDown, speeds()));
+    $('profile-ready').hidden = !tr.hasEle;
+    if (tr.hasEle) drawProfile($('profile-ready'), null);
+  }
+  if (state.navigating) {
+    renderGuide();
+    renderNavStats();
+  }
+  layoutMap();
+}
+
+function renderGuide() {
+  const g = $('guide');
+  const main = $('guide-main');
+  const sub = $('guide-sub');
+  const arrow = $('guide-arrow');
+  const pr = state.prog;
+  const pos = state.pos;
+  g.className = '';
+
+  if (!pos || !pr) {
+    main.textContent = 'Recherche GPS…';
+    sub.textContent = 'Reste à ciel ouvert quelques instants';
+    arrow.classList.add('none');
+    return;
+  }
+  const stale = Date.now() - pos.t > 15000;
+  let target;
+  if (stale) {
+    main.textContent = 'Signal GPS perdu';
+    sub.textContent = `Dernière position il y a ${Math.round((Date.now() - pos.t) / 1000)} s`;
+    target = null;
+  } else if (!state.reached) {
+    g.className = 'approach';
+    main.textContent = `Rejoindre la trace · ${fmtKm(pr.offset)}`;
+    sub.textContent = pr.backBearing != null ? `Cap ${Math.round(pr.backBearing)}° ${cardinal(pr.backBearing, true)}` : '';
+    target = pr.backBearing;
+  } else if (state.off) {
+    g.className = 'off';
+    main.textContent = `HORS TRACE · ${fmtKm(pr.offset)}`;
+    sub.textContent = `La trace est${sideText(pr.backBearing).replace(' · ', ' ')} (${cardinal(pr.backBearing, true)})`;
+    target = pr.backBearing;
+  } else if (state.arrived) {
+    g.className = 'ok';
+    main.textContent = 'Arrivée';
+    sub.textContent = 'Bout de la trace atteint';
+    target = null;
+  } else {
+    g.className = 'ok';
+    main.textContent = 'Sur la trace';
+    sub.textContent = nextEvent(pr) || `Écart ${fmtM(pr.offset)}` + (pr.trackBearing != null ? ` · cap ${cardinal(pr.trackBearing, true)}` : '');
+    target = pr.trackBearing;
+  }
+
+  if (target == null) {
+    arrow.classList.add('none');
+  } else {
+    arrow.classList.remove('none');
+    // Flèche relative au regard si on connaît le cap, sinon relative à la carte.
+    const ref = state.heading != null ? state.heading : map.getBearing();
+    arrow.firstElementChild.style.transform = `rotate(${angleDiff(target, ref)}deg)`;
+  }
+}
+
+/** Prochain événement sur la trace (virage ou point de passage) à moins de 300 m. */
+function nextEvent(pr) {
+  const tr = state.track;
+  let best = null;
+  for (const turn of tr.turns) {
+    const d = turn.s - pr.s;
+    if (d > 10 && d <= 300 && (!best || d < best.d)) best = { d, text: turnText(turn.angle).replace('la trace tourne', 'virage') };
+  }
+  for (const w of tr.waypoints) {
+    if (w.s == null) continue;
+    const d = w.s - pr.s;
+    if (d > 10 && d <= 300 && (!best || d < best.d)) best = { d, text: w.name };
+  }
+  return best ? `Dans ${fmtM(Math.round(best.d / 10) * 10)} : ${best.text}` : '';
+}
+
+function renderNavStats() {
+  const tr = state.track;
+  const pr = state.prog;
+  const pos = state.pos;
+  $('nav-more').hidden = !state.expanded;
+  if (!pr) {
+    for (const id of ['nav-left', 'nav-up', 'nav-eta', 'nav-done', 'nav-down']) $(id).textContent = '–';
+  } else {
+    $('nav-left').textContent = fmtKm(pr.remaining);
+    $('nav-up').textContent = tr.hasEle ? fmtM(pr.upLeft) : '–';
+    const secs = estimateTime(pr.remaining, pr.upLeft, pr.downLeft, speeds());
+    $('nav-eta').textContent = fmtClock(Date.now() + secs * 1000);
+    $('nav-eta-label').textContent = `Arrivée (${fmtDur(secs)})`;
+    $('nav-done').textContent = fmtKm(pr.s);
+    $('nav-down').textContent = tr.hasEle ? fmtM(pr.downLeft) : '–';
+  }
+  if (pos?.alt != null) {
+    $('nav-alt').textContent = fmtM(pos.alt);
+    $('nav-alt-label').textContent = 'Altitude GPS';
+  } else if (pr?.trackEle != null) {
+    $('nav-alt').textContent = fmtM(pr.trackEle);
+    $('nav-alt-label').textContent = 'Altitude trace';
+  } else {
+    $('nav-alt').textContent = '–';
+  }
+  $('nav-speed').textContent = pos?.speed != null ? `${(pos.speed * 3.6).toFixed(1).replace('.', ',')} km/h` : '–';
+  $('nav-acc').textContent = pos?.acc != null ? `± ${Math.round(pos.acc)} m` : '–';
+  if (state.expanded && tr.hasEle) drawProfile($('profile-nav'), pr ? pr.s : null);
+  $('profile-nav').hidden = !tr.hasEle;
+}
+
+function drawProfile(canvas, s) {
+  const tr = state.track;
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (!w || !h) return;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const g = canvas.getContext('2d');
+  g.scale(dpr, dpr);
+  const padT = 16;
+  const padB = 4;
+  const span = Math.max(50, tr.maxEle - tr.minEle);
+  const yOf = (e) => padT + (1 - (e - tr.minEle) / span) * (h - padT - padB);
+  const xOf = (d) => (d / tr.total) * w;
+
+  const path = (to) => {
+    g.beginPath();
+    g.moveTo(0, h);
+    for (let px = 0; px <= Math.ceil(xOf(to)); px++) {
+      const d = Math.min(to, (px / w) * tr.total);
+      g.lineTo(xOf(d), yOf(at(tr, d).ele));
+    }
+    g.lineTo(xOf(to), h);
+    g.closePath();
+  };
+  path(tr.total);
+  g.fillStyle = '#2b5fb8';
+  g.fill();
+  if (s != null) {
+    path(s);
+    g.fillStyle = '#5f6b79';
+    g.fill();
+    const x = xOf(s);
+    g.strokeStyle = '#fff';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x, h);
+    g.stroke();
+  }
+  g.fillStyle = '#f4f7fa';
+  g.font = '11px system-ui, sans-serif';
+  g.textBaseline = 'top';
+  g.textAlign = 'left';
+  g.fillText(`${Math.round(tr.minEle)} m`, 6, 3);
+  g.textAlign = 'right';
+  g.fillText(`max ${Math.round(tr.maxEle)} m`, w - 6, 3);
+}
+
+let toastTimer = 0;
+function toast(msg, ms = 4000) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), ms);
+}
+
+// ------------------------------------------------------------------ Feuilles
+
+function openSheet(id) {
+  closeSheets();
+  $(id).hidden = false;
+}
+function closeSheets() {
+  document.querySelectorAll('.sheet').forEach((s) => (s.hidden = true));
+}
+document.querySelectorAll('.sheet').forEach((sheet) => {
+  sheet.addEventListener('click', (e) => {
+    if (e.target === sheet || e.target.closest('[data-close]')) sheet.hidden = true;
+  });
+});
+
+// Fonds de carte
+function renderLayers() {
+  const list = $('basemap-list');
+  list.innerHTML = '';
+  for (const b of BASEMAPS) {
+    const btn = document.createElement('button');
+    btn.className = `item${b.id === settings.basemap ? ' selected' : ''}`;
+    btn.innerHTML = `${b.name}<small>${b.hint}</small>`;
+    btn.onclick = () => {
+      settings.basemap = b.id;
+      saveSettings();
+      for (const x of BASEMAPS) map.setLayoutProperty(x.id, 'visibility', x.id === b.id ? 'visible' : 'none');
+      renderLayers();
+    };
+    list.appendChild(btn);
+  }
+  const ov = $('overlay-list');
+  ov.innerHTML = '';
+  for (const o of OVERLAYS) {
+    const on = settings.overlays.includes(o.id);
+    const btn = document.createElement('button');
+    btn.className = `item${on ? ' selected' : ''}`;
+    btn.innerHTML = `${o.name}<small>${o.hint}</small>`;
+    btn.onclick = () => {
+      settings.overlays = on ? settings.overlays.filter((x) => x !== o.id) : [...settings.overlays, o.id];
+      saveSettings();
+      map.setLayoutProperty(o.id, 'visibility', on ? 'none' : 'visible');
+      renderLayers();
+    };
+    ov.appendChild(btn);
+  }
+}
+
+// Hors-ligne
+let offAbort = null;
+function activeLayers() {
+  return [BASEMAPS.find((b) => b.id === settings.basemap), ...OVERLAYS.filter((o) => settings.overlays.includes(o.id))];
+}
+function offJobs() {
+  return offlinePlan(state.track.points, activeLayers(), settings.buffer, settings.offlineZoom);
+}
+const MAX_TILES = 12000;
+async function renderOffline() {
+  $('off-buffer').value = settings.buffer;
+  $('off-zoom').value = settings.offlineZoom;
+  if (state.track) {
+    const n = offJobs().length;
+    const names = activeLayers().map((l) => l.name).join(' + ');
+    $('off-estimate').textContent =
+      n > MAX_TILES
+        ? `${names} : ${n} morceaux de carte, c'est trop. Réduis la largeur ou le niveau de détail.`
+        : `${names} : ${n} morceaux de carte, environ ${Math.max(1, Math.round((n * 28) / 1024))} Mo.`;
+    $('off-go').disabled = n > MAX_TILES || !!offAbort;
+  } else {
+    $('off-estimate').textContent = "Charge d'abord une trace.";
+    $('off-go').disabled = true;
+  }
+  const st = await cacheStats();
+  $('off-cache').textContent =
+    st.tiles === 0
+      ? 'Aucune carte enregistrée dans le téléphone.'
+      : `${st.tiles} morceaux de carte enregistrés` + (st.bytes != null ? ` (${Math.round(st.bytes / 1048576)} Mo utilisés).` : '.');
+}
+
+async function runOffline() {
+  if (!('caches' in window)) {
+    toast("Ce navigateur ne permet pas d'enregistrer les cartes.");
+    return;
+  }
+  try {
+    navigator.storage?.persist?.();
+  } catch {}
+  const jobs = offJobs();
+  offAbort = new AbortController();
+  $('off-progress').hidden = false;
+  $('off-cancel').hidden = false;
+  $('off-go').disabled = true;
+  $('off-status').textContent = 'Téléchargement…';
+  let lastPaint = 0;
+  const res = await downloadTiles(
+    jobs,
+    ({ done, total }) => {
+      const now = performance.now();
+      if (now - lastPaint < 150 && done < total) return;
+      lastPaint = now;
+      $('off-bar').style.width = `${(done / total) * 100}%`;
+      $('off-status').textContent = `${done} / ${total}`;
+    },
+    offAbort.signal,
+  );
+  offAbort = null;
+  $('off-cancel').hidden = true;
+  if (res.aborted) $('off-status').textContent = 'Téléchargement annulé. Ce qui est déjà récupéré est conservé.';
+  else if (res.failed > 0) {
+    $('off-status').textContent =
+      res.failed === res.total
+        ? "Échec : aucune carte n'a pu être téléchargée. Vérifie la connexion."
+        : `Terminé, mais ${res.failed} morceaux sur ${res.total} n'ont pas pu être téléchargés. Relance pour compléter.`;
+  } else {
+    $('off-bar').style.width = '100%';
+    $('off-status').textContent = `Terminé : la carte autour de la trace est disponible sans réseau.`;
+  }
+  renderOffline();
+}
+
+$('off-buffer').onchange = (e) => {
+  settings.buffer = +e.target.value;
+  saveSettings();
+  renderOffline();
+};
+$('off-zoom').onchange = (e) => {
+  settings.offlineZoom = +e.target.value;
+  saveSettings();
+  renderOffline();
+};
+$('off-go').onclick = runOffline;
+$('off-cancel').onclick = () => offAbort?.abort();
+
+// Effacement en deux appuis (les boîtes de confirmation du navigateur ne
+// s'affichent pas toujours dans une application installée).
+let clearArmed = 0;
+$('off-clear').onclick = async () => {
+  if (Date.now() - clearArmed > 4000) {
+    clearArmed = Date.now();
+    $('off-clear').textContent = 'Appuie encore pour confirmer';
+    setTimeout(() => ($('off-clear').textContent = 'Effacer les cartes enregistrées'), 4000);
+    return;
+  }
+  clearArmed = 0;
+  await clearTiles();
+  $('off-clear').textContent = 'Effacer les cartes enregistrées';
+  toast('Cartes effacées.');
+  renderOffline();
+};
+
+// Position
+function dms(v, pos, neg) {
+  const a = Math.abs(v);
+  const d = Math.floor(a);
+  const m = Math.floor((a - d) * 60);
+  const s = ((a - d) * 60 - m) * 60;
+  return `${d}° ${String(m).padStart(2, '0')}′ ${s.toFixed(1).padStart(4, '0')}″ ${v >= 0 ? pos : neg}`;
+}
+function renderPosition() {
+  const p = state.pos;
+  if (!p) {
+    $('pos-dd').textContent = 'Position inconnue';
+    $('pos-dms').textContent = 'Recherche du signal GPS…';
+    for (const id of ['pos-alt', 'pos-acc', 'pos-age']) $(id).textContent = '–';
+    return;
+  }
+  $('pos-dd').textContent = `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`;
+  $('pos-dms').textContent = `${dms(p.lat, 'N', 'S')}  ${dms(p.lon, 'E', 'O')}`;
+  $('pos-alt').textContent = p.alt != null ? fmtM(p.alt) : '–';
+  $('pos-acc').textContent = p.acc != null ? `± ${Math.round(p.acc)} m` : '–';
+  const age = Math.round((Date.now() - p.t) / 1000);
+  $('pos-age').textContent = age < 5 ? "à l'instant" : age < 120 ? `il y a ${age} s` : `il y a ${Math.round(age / 60)} min`;
+}
+setInterval(() => {
+  if (!$('sheet-position').hidden) renderPosition();
+}, 1000);
+$('pos-copy').onclick = async () => {
+  const p = state.pos;
+  if (!p) return;
+  const text = `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}` + (p.alt != null ? ` (altitude ${Math.round(p.alt)} m)` : '');
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Coordonnées copiées.');
+  } catch {
+    toast(text, 8000);
+  }
+};
+
+// Réglages
+function bindSetting(id, key, parse = Number) {
+  const el = $(id);
+  if (el.type === 'checkbox') el.checked = settings[key];
+  else el.value = settings[key];
+  el.onchange = () => {
+    settings[key] = el.type === 'checkbox' ? el.checked : parse(el.value);
+    saveSettings();
+    if (key === 'voice') setVoiceEnabled(settings.voice);
+    render();
+  };
+}
+bindSetting('set-threshold', 'threshold');
+bindSetting('set-voice', 'voice');
+bindSetting('set-turns', 'turns');
+bindSetting('set-status', 'statusEvery');
+bindSetting('set-up', 'up');
+bindSetting('set-down', 'down');
+bindSetting('set-geoid', 'geoid', String);
+
+// ------------------------------------------------------------------ Actions
+
+const actions = {
+  load: () => $('file').click(),
+  start: startNav,
+  stop: stopNav,
+  offline: () => {
+    openSheet('sheet-offline');
+    $('off-progress').hidden = !offAbort;
+    renderOffline();
+  },
+  position: () => {
+    startGps();
+    openSheet('sheet-position');
+    renderPosition();
+  },
+  settings: () => openSheet('sheet-settings'),
+  export: () => {
+    closeSheets();
+    exportRec();
+  },
+  reverse: async () => {
+    if (state.navigating) stopNav();
+    const m = state.meta;
+    await setTrack({ ...m, points: reversePoints(m.points) });
+    closeSheets();
+    toast('Sens de la trace inversé.');
+  },
+  unload: async () => {
+    if (state.navigating) stopNav();
+    await setTrack(null);
+    closeSheets();
+  },
+};
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-action]');
+  if (b && !b.disabled) actions[b.dataset.action]?.();
+});
+
+$('file').onchange = (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) loadFile(f);
+};
+
+$('btn-menu').onclick = async () => {
+  const saved = state.rec.length ? { points: state.rec } : await store.get('parcours');
+  const n = saved?.points?.length || 0;
+  $('export-info').textContent = n >= 2 ? `${n} points enregistrés, au format GPX` : 'Aucun parcours enregistré';
+  openSheet('sheet-menu');
+};
+$('btn-layers').onclick = () => {
+  renderLayers();
+  openSheet('sheet-layers');
+};
+$('btn-follow').onclick = () => {
+  unlockAudio();
+  startCompass();
+  startGps();
+  if (!state.pos) toast('Recherche du signal GPS…');
+  setFollow(state.follow === 'north' ? 'heading' : 'north');
+};
+$('nav-handle').onclick = () => {
+  state.expanded = !state.expanded;
+  render();
+  recenter();
+};
+
+window.addEventListener('resize', () => {
+  layoutMap();
+  render();
+});
+
+// --------------------------------------------------------------- Démarrage
+
+$('btn-follow').dataset.mode = 'free';
+render();
+
+(async () => {
+  const saved = await store.get('trace');
+  if (saved?.points?.length >= 2) await setTrack(saved, { save: false });
+
+  // Si la localisation est déjà autorisée, on affiche la position tout de suite.
+  try {
+    const perm = await navigator.permissions?.query({ name: 'geolocation' });
+    if (perm?.state === 'granted') startGps();
+  } catch {}
+})();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// Accès aux fonctions internes pour les tests automatiques.
+window.__app = { state, settings, setTrack, loadFile };

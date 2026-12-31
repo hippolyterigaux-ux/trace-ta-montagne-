@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>GPS Rando</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Guidage GPS sur trace GPX pour le ski de randonnée, avec cartes hors-ligne.">
+<meta name="theme-color" content="#10151c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GPS Rando">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="map"></div>
+
+<!-- Bandeau de guidage (en haut) -->
+<div id="guide" hidden>
+  <div id="guide-arrow" aria-hidden="true">
+    <svg viewBox="0 0 64 64"><path d="M32 4 54 56 32 44 10 56Z"/></svg>
+  </div>
+  <div id="guide-text">
+    <div id="guide-main">Recherche GPS…</div>
+    <div id="guide-sub"></div>
+  </div>
+</div>
+
+<!-- Boutons flottants -->
+<div id="fabs">
+  <button id="btn-menu" class="fab" aria-label="Menu">
+    <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+  </button>
+  <button id="btn-layers" class="fab" aria-label="Fonds de carte">
+    <svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg>
+  </button>
+  <button id="btn-follow" class="fab" aria-label="Ma position">
+    <svg class="ico-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
+    <svg class="ico-north" viewBox="0 0 24 24"><path class="fill" d="M12 3 18 20 12 16 6 20Z"/></svg>
+    <svg class="ico-heading" viewBox="0 0 24 24"><path class="fill" d="M12 3 18 20 12 16 6 20Z"/><circle cx="12" cy="12" r="10.5"/></svg>
+  </button>
+</div>
+
+<!-- Panneau du bas -->
+<div id="panel">
+  <!-- Aucune trace -->
+  <div id="view-empty">
+    <h1>GPS Rando</h1>
+    <p>Charge une trace GPX pour être guidé dessus.</p>
+    <button class="primary" data-action="load">Charger une trace GPX</button>
+  </div>
+
+  <!-- Trace chargée, guidage arrêté -->
+  <div id="view-ready" hidden>
+    <div class="track-name" id="ready-name"></div>
+    <div class="stats four">
+      <div><b id="ready-dist">–</b><span>Distance</span></div>
+      <div><b id="ready-up">–</b><span>D+</span></div>
+      <div><b id="ready-down">–</b><span>D−</span></div>
+      <div><b id="ready-time">–</b><span>Durée estimée</span></div>
+    </div>
+    <canvas class="profile" id="profile-ready"></canvas>
+    <div class="row">
+      <button class="secondary" data-action="offline">Carte hors-ligne</button>
+      <button class="primary" data-action="start">Démarrer</button>
+    </div>
+  </div>
+
+  <!-- Guidage en cours -->
+  <div id="view-nav" hidden>
+    <button id="nav-handle" aria-label="Afficher le détail"><i></i></button>
+    <div class="stats four big">
+      <div><b id="nav-left">–</b><span>Reste</span></div>
+      <div><b id="nav-up">–</b><span>D+ restant</span></div>
+      <div><b id="nav-alt">–</b><span id="nav-alt-label">Altitude</span></div>
+      <div><b id="nav-eta">–</b><span id="nav-eta-label">Arrivée</span></div>
+    </div>
+    <div id="nav-more" hidden>
+      <canvas class="profile" id="profile-nav"></canvas>
+      <div class="stats four">
+        <div><b id="nav-done">–</b><span>Parcouru</span></div>
+        <div><b id="nav-down">–</b><span>D− restant</span></div>
+        <div><b id="nav-speed">–</b><span>Vitesse</span></div>
+        <div><b id="nav-acc">–</b><span>Précision GPS</span></div>
+      </div>
+      <div class="row">
+        <button class="secondary" data-action="position">Ma position</button>
+        <button class="danger" data-action="stop">Arrêter</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Menu -->
+<div class="sheet" id="sheet-menu" hidden>
+  <div class="sheet-body">
+    <header><h2>Menu</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+    <button class="item" data-action="load">Charger une trace GPX<small>Depuis les fichiers du téléphone</small></button>
+    <button class="item" data-action="reverse" data-needs-track>Inverser le sens de la trace<small>Pour la parcourir dans l'autre sens</small></button>
+    <button class="item" data-action="offline" data-needs-track>Carte hors-ligne<small>Télécharger la carte autour de la trace</small></button>
+    <button class="item" data-action="position">Ma position<small>Coordonnées à donner aux secours</small></button>
+    <button class="item" data-action="export" id="item-export">Exporter mon parcours<small id="export-info">Aucun parcours enregistré</small></button>
+    <button class="item" data-action="settings">Réglages<small>Alertes, voix, vitesses</small></button>
+    <button class="item" data-action="unload" data-needs-track>Retirer la trace</button>
+    <p class="note">Une application ne remplace ni la carte, ni l'altimètre, ni le jugement sur le terrain. Garde la batterie au chaud.</p>
+  </div>
+</div>
+
+<!-- Fonds de carte -->
+<div class="sheet" id="sheet-layers" hidden>
+  <div class="sheet-body">
+    <header><h2>Fond de carte</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+    <div id="basemap-list"></div>
+    <h3>Calques</h3>
+    <div id="overlay-list"></div>
+  </div>
+</div>
+
+<!-- Hors-ligne -->
+<div class="sheet" id="sheet-offline" hidden>
+  <div class="sheet-body">
+    <header><h2>Carte hors-ligne</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+    <p>Télécharge la carte autour de la trace pour l'avoir sans réseau. À faire en wifi avant de partir. Le fond de carte et les calques affichés sont ceux qui seront téléchargés.</p>
+    <label class="field">Largeur de chaque côté de la trace
+      <select id="off-buffer">
+        <option value="1000">1 km</option>
+        <option value="2000">2 km</option>
+        <option value="3000">3 km</option>
+        <option value="5000">5 km</option>
+      </select>
+    </label>
+    <label class="field">Niveau de détail
+      <select id="off-zoom">
+        <option value="16">Complet (recommandé)</option>
+        <option value="15">Léger (carte moins nette en zoomant)</option>
+      </select>
+    </label>
+    <p id="off-estimate" class="estimate"></p>
+    <div id="off-progress" hidden>
+      <div class="bar"><i id="off-bar"></i></div>
+      <p id="off-status"></p>
+    </div>
+    <div class="row">
+      <button class="secondary" id="off-cancel" hidden>Annuler</button>
+      <button class="primary" id="off-go">Télécharger</button>
+    </div>
+    <h3>Cartes enregistrées</h3>
+    <p id="off-cache"></p>
+    <button class="secondary" id="off-clear">Effacer les cartes enregistrées</button>
+  </div>
+</div>
+
+<!-- Position -->
+<div class="sheet" id="sheet-position" hidden>
+  <div class="sheet-body">
+    <header><h2>Ma position</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+    <div id="pos-content">
+      <p class="coords" id="pos-dd">–</p>
+      <p class="coords small" id="pos-dms"></p>
+      <div class="stats four">
+        <div><b id="pos-alt">–</b><span>Altitude</span></div>
+        <div><b id="pos-acc">–</b><span>Précision</span></div>
+        <div><b id="pos-age">–</b><span>Mesure</span></div>
+        <div><b>112</b><span>Secours</span></div>
+      </div>
+    </div>
+    <button class="primary" id="pos-copy">Copier les coordonnées</button>
+    <p class="note">Coordonnées WGS84 (latitude, longitude), celles que demandent les secours.</p>
+  </div>
+</div>
+
+<!-- Réglages -->
+<div class="sheet" id="sheet-settings" hidden>
+  <div class="sheet-body">
+    <header><h2>Réglages</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+    <label class="field">Alerte hors trace à partir de
+      <select id="set-threshold">
+        <option value="30">30 m</option>
+        <option value="50">50 m</option>
+        <option value="80">80 m</option>
+        <option value="120">120 m</option>
+        <option value="200">200 m</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="set-voice"> Annonces vocales</label>
+    <label class="check"><input type="checkbox" id="set-turns"> Annoncer les changements de direction</label>
+    <label class="field">Point vocal régulier
+      <select id="set-status">
+        <option value="0">Jamais</option>
+        <option value="15">Toutes les 15 min</option>
+        <option value="30">Toutes les 30 min</option>
+        <option value="60">Toutes les heures</option>
+      </select>
+    </label>
+    <h3>Estimation de la durée</h3>
+    <label class="field">Vitesse de montée
+      <select id="set-up">
+        <option value="250">250 m/h</option>
+        <option value="300">300 m/h</option>
+        <option value="350">350 m/h</option>
+        <option value="400">400 m/h</option>
+        <option value="500">500 m/h</option>
+        <option value="600">600 m/h</option>
+      </select>
+    </label>
+    <label class="field">Vitesse de descente
+      <select id="set-down">
+        <option value="600">600 m/h</option>
+        <option value="1000">1000 m/h</option>
+        <option value="1500">1500 m/h</option>
+        <option value="2500">2500 m/h</option>
+      </select>
+    </label>
+    <h3>Altitude</h3>
+    <label class="field">Correction de l'altitude GPS
+      <select id="set-geoid">
+        <option value="auto">Automatique</option>
+        <option value="on">Toujours corriger</option>
+        <option value="off">Ne pas corriger</option>
+      </select>
+    </label>
+    <p class="note">Sur Android, l'altitude GPS brute est environ 50 m trop haute dans les Alpes ; la correction la ramène au niveau de la mer. Sur iPhone elle est déjà corrigée.</p>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+<input type="file" id="file" hidden>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
