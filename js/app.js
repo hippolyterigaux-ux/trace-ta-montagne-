@@ -175,6 +175,10 @@ const map = new maplibregl.Map({
   dragRotate: false,
   attributionControl: false,
   fadeDuration: 0,
+  // Les fonds de carte sont des images : les dessiner au-delà de 2 points par
+  // pixel n'apporte rien à l'œil, mais fait travailler la puce graphique (et la
+  // batterie) plus de deux fois plus sur les écrans très denses.
+  pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
 });
 map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
 // La carte se tourne avec deux doigts, pour se mettre face à la montagne.
@@ -349,15 +353,30 @@ function set3d(on, atStart = false) {
   });
 }
 
+// Hauteurs du bandeau et du panneau. Les mesurer oblige le navigateur à refaire
+// toute la mise en page : on ne le fait donc qu'une fois, puis de nouveau
+// seulement quand l'un des deux a changé de taille (et non à chaque point GPS).
+let marges = null;
+let padPose = -1;
+function mesure() {
+  if (!marges) marges = { bottom: $('panel').offsetHeight, top: $('guide').hidden ? 0 : $('guide').offsetHeight };
+  return marges;
+}
 function mapPadding() {
-  const bottom = $('panel').offsetHeight;
-  const top = $('guide').hidden ? 0 : $('guide').offsetHeight;
+  const { top, bottom } = mesure();
   return { top, bottom, left: 0, right: 0 };
 }
 
-function layoutMap() {
-  document.documentElement.style.setProperty('--map-pad', `${$('panel').offsetHeight}px`);
+function layoutMap(remesure = true) {
+  if (remesure) marges = null;
+  const { bottom } = mesure();
+  if (bottom === padPose) return;
+  padPose = bottom;
+  document.documentElement.style.setProperty('--map-pad', `${bottom}px`);
 }
+const suiviTaille = typeof ResizeObserver === 'function' ? new ResizeObserver(() => layoutMap()) : null;
+suiviTaille?.observe($('panel'));
+suiviTaille?.observe($('guide'));
 
 // ------------------------------------------------------------------- Trace
 
@@ -884,7 +903,8 @@ function fmtDur(s) {
   if (min < 60) return `${min} min`;
   return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
 }
-const fmtClock = (ms) => new Date(ms).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const horloge = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const fmtClock = (ms) => horloge.format(ms);
 const speeds = () => ({ up: settings.up, down: settings.down, flat: settings.flat });
 
 function render() {
@@ -919,8 +939,13 @@ function render() {
     renderGuide();
     renderNavStats();
   }
-  layoutMap();
+  // En guidage, cette fonction repasse à chaque point GPS : on ne remesure alors
+  // que si l'écran affiché a changé (le suivi de taille s'occupe du reste).
+  const ecran = `${browsing}|${!!tr}|${state.navigating}|${!!state.expanded}`;
+  layoutMap(!suiviTaille || !state.navigating || ecran !== ecranMesure);
+  ecranMesure = ecran;
 }
+let ecranMesure = '';
 
 function renderGuide() {
   const g = $('guide');
@@ -1083,17 +1108,75 @@ function toast(msg, ms = 4000) {
 
 // ------------------------------------------------------------------ Feuilles
 
+const calme = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 function openSheet(id) {
-  closeSheets();
-  $(id).hidden = false;
+  closeSheets(false);
+  const sheet = $(id);
+  clearTimeout(sheet.fermeture);
+  sheet.classList.remove('ferme');
+  sheet.style.backgroundColor = '';
+  const body = sheet.querySelector('.sheet-body');
+  body.style.transform = body.style.transition = '';
+  sheet.hidden = false;
+  body.scrollTop = 0;
 }
-function closeSheets() {
-  document.querySelectorAll('.sheet').forEach((s) => (s.hidden = true));
+// La feuille redescend avant de disparaître ; `anime = false` la retire tout de suite.
+function hideSheet(sheet, anime = true) {
+  if (sheet.hidden) return;
+  clearTimeout(sheet.fermeture);
+  const fin = () => {
+    sheet.hidden = true;
+    sheet.classList.remove('ferme');
+  };
+  if (!anime || calme?.matches || sheet.classList.contains('ferme')) return fin();
+  sheet.classList.add('ferme');
+  sheet.fermeture = setTimeout(fin, 240);
+}
+function closeSheets(anime = true) {
+  document.querySelectorAll('.sheet').forEach((s) => hideSheet(s, anime));
 }
 document.querySelectorAll('.sheet').forEach((sheet) => {
   sheet.addEventListener('click', (e) => {
-    if (e.target === sheet || e.target.closest('[data-close]')) sheet.hidden = true;
+    if (e.target === sheet || e.target.closest('[data-close]')) hideSheet(sheet);
   });
+  // Tirer l'en-tête vers le bas referme la feuille ; relâcher trop tôt la remet en place.
+  const body = sheet.querySelector('.sheet-body');
+  const head = sheet.querySelector('header');
+  if (!body || !head) return;
+  let y0 = null;
+  let t0 = 0;
+  let dy = 0;
+  head.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button, a, input, select')) return;
+    y0 = e.clientY;
+    t0 = e.timeStamp;
+    dy = 0;
+    body.style.transition = 'none';
+    head.setPointerCapture?.(e.pointerId);
+  });
+  head.addEventListener('pointermove', (e) => {
+    if (y0 == null) return;
+    dy = Math.max(0, e.clientY - y0);
+    body.style.transform = `translateY(${dy}px)`;
+    sheet.style.backgroundColor = `rgba(6, 4, 30, ${(0.5 * (1 - Math.min(1, dy / body.offsetHeight))).toFixed(3)})`;
+  });
+  const lache = (e) => {
+    if (y0 == null) return;
+    const vitesse = dy / Math.max(1, e.timeStamp - t0); // pixels par milliseconde
+    y0 = null;
+    const ferme = e.type === 'pointerup' && (dy > 120 || (dy > 30 && vitesse > 0.6));
+    body.style.transition = ferme ? 'transform .2s ease-in' : 'transform .3s cubic-bezier(.32, .72, 0, 1)';
+    body.style.transform = ferme ? 'translateY(100%)' : '';
+    sheet.style.transition = 'background-color .2s';
+    sheet.style.backgroundColor = ferme ? 'rgba(6, 4, 30, 0)' : '';
+    clearTimeout(sheet.fermeture);
+    sheet.fermeture = setTimeout(() => {
+      if (ferme) sheet.hidden = true;
+      body.style.transition = body.style.transform = sheet.style.transition = sheet.style.backgroundColor = '';
+    }, ferme ? 210 : 310);
+  };
+  head.addEventListener('pointerup', lache);
+  head.addEventListener('pointercancel', lache);
 });
 
 // Fonds de carte
