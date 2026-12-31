@@ -325,7 +325,7 @@ const XSS_NOM = '<img src=x onerror=window.__xss=3>Léa';
     await a.locator('#p-accueil .p-carte-sortie').first().click();
     await haut(a).getByRole('button', { name: 'Suivre cette trace' }).click();
     await a.waitForSelector('#view-ready:not([hidden])');
-    v = await a.evaluate(() => ({ onglet: document.querySelector('#onglets .actif').dataset.onglet, pages: document.querySelectorAll('.p-page').length, ecran: document.getElementById('potes-ecran').hidden, n: __app.state.track.n }));
+    v = await a.evaluate(() => ({ onglet: document.querySelector('#onglets .actif').dataset.onglet, pages: document.querySelectorAll('.p-page:not(.p-sort)').length, ecran: document.getElementById('potes-ecran').hidden, n: __app.state.track.n }));
     verifier(v.onglet === 'carte' && v.pages === 0 && v.ecran && v.n === t.points.length, '« Suivre cette trace » depuis la sortie : retour sur la carte, trace chargée', JSON.stringify(v));
     await A.ctx.setGeolocation({ latitude: t.points[2][0], longitude: t.points[2][1], accuracy: 6 });
     await a.click('[data-action="start"]');
