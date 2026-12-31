@@ -4,7 +4,7 @@ Application web installable (PWA) de guidage GPS sur trace GPX, pensée pour le 
 
 - Charge une trace GPX et guide dessus : flèche de direction, distance et dénivelé restants, heure d'arrivée estimée.
 - Alerte sonore, vocale et visuelle quand on s'écarte de la trace, avec la direction pour la rejoindre.
-- Fonds de carte IGN TOP 25, IGN Plan, OpenTopoMap, Swisstopo, et calques de pentes (IGN, Swisstopo).
+- Fonds de carte IGN Plan net (vectoriel : net à tous les zooms, léger hors-ligne), IGN TOP 25, IGN Plan, OpenTopoMap, Swisstopo, et calques de pentes (IGN, Swisstopo).
 - Cartes téléchargeables autour de la trace pour une utilisation sans réseau.
 - Enregistrement du parcours réel, exportable en GPX.
 - Vue 3D : la carte est plaquée sur le relief.
@@ -45,6 +45,8 @@ Les traces hivernales viennent du jeu « Traces de randonnée hivernale » numé
 Site statique sans étape de construction : `index.html`, `style.css`, `js/`, `sw.js`. La carte utilise MapLibre GL JS (dossier `vendor/`). Pour l'essayer en local : `python3 -m http.server` puis ouvrir `http://localhost:8000`.
 
 ## Bulletins d'avalanche (en préparation)
+
+`outils/plan_ign.py` prépare la carte « IGN Plan net » : il télécharge le style vectoriel du Plan IGN sur la [Géoplateforme](https://geoservices.ign.fr/) (licence ouverte Etalab 2.0), l'adapte à la montagne (courbes de niveau plus marquées et gardées à tous les zooms, ombrage glissé sous les tracés) et range dans `carte-ign/` le dessin, les pictogrammes et les polices (Source Sans, licence SIL OFL), enregistrés avec l'appli pour fonctionner sans réseau.
 
 `outils/bra-maj.mjs` lit les bulletins d'estimation du risque d'avalanche de Météo-France
 (API publique, Licence Ouverte 2.0) et `.github/workflows/bra.yml` les publie tout seul dans
