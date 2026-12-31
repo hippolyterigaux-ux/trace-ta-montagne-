@@ -1,12 +1,21 @@
 :root {
-  /* Couleurs du logo : bleu marine, orange, blanc cassé */
-  --bg: #1f1a54;
-  --bg2: #2c2670;
-  --line: #443d8f;
-  --text: #fff7ec;
-  --muted: #bbb6dc;
+  /* Couleurs système : fonds neutres qui suivent le mode clair ou sombre du
+     téléphone, et l'orange du logo pour ce qui se touche. */
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --bg2: #f2f2f7;
+  --line: #e1e1e6;
+  --text: #1c1c1e;
+  --muted: #6c6c70;
   --accent: #ff7a3d;
-  --on-accent: #1f1a54;
+  --accent-t: #c2440f; /* l'orange quand il sert de texte : assez sombre pour se lire sur blanc */
+  --on-accent: #1c1c1e;
+  --ok-t: #0e7a44;
+  --warn-t: #8f5200;
+  --alert-t: #c81e25;
+  --tert: rgba(60, 60, 67, .3);
+  --fait: #c7c7cc;
+  --tete: #1c1c1e; /* bandeau du haut : toujours sombre, l'heure et la batterie s'y lisent en blanc */
   --ok: #17a05d;
   --warn: #ffb020;
   --alert: #e0282e;
@@ -15,14 +24,48 @@
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
   /* Traits fins, rayons et mouvements communs à toute l'appli */
-  --hair: rgba(255, 255, 255, .1);
+  --hair: rgba(60, 60, 67, .13);
   --r-s: 12px;
   --r-m: 14px;
   --r-l: 22px;
-  --ombre: 0 6px 24px rgba(8, 6, 40, .28), 0 1px 3px rgba(8, 6, 40, .3);
+  --ombre: 0 4px 18px rgba(0, 0, 0, .14), 0 0 0 .5px rgba(0, 0, 0, .1);
   /* Courbe des feuilles d'iOS : départ vif, arrivée douce */
   --glisse: cubic-bezier(.32, .72, 0, 1);
   --chiffres: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+  --bg: #1c1c1e;
+    --bg2: #2c2c2e;
+    --line: #3a3a3c;
+    --text: #f5f5f7;
+    --muted: #a1a1a6;
+    --accent-t: #ff8a52;
+    --ok-t: #7fe0a3;
+    --warn-t: #ffd08a;
+    --alert-t: #ff8f93;
+    --hair: rgba(255, 255, 255, .1);
+    --tert: rgba(235, 235, 245, .3);
+    --fait: #636366;
+    --ombre: 0 6px 24px rgba(0, 0, 0, .4), 0 1px 3px rgba(0, 0, 0, .3);
+  }
+}
+/* Îlots toujours sombres, quel que soit le mode : bandeau de guidage, message. */
+#guide, #toast, .sombre {
+  --bg: #1c1c1e;
+  --bg2: #2c2c2e;
+  --line: #3a3a3c;
+  --text: #f5f5f7;
+  --muted: #a1a1a6;
+  --accent-t: #ff8a52;
+  --ok-t: #7fe0a3;
+  --warn-t: #ffd08a;
+  --alert-t: #ff8f93;
+  --hair: rgba(255, 255, 255, .1);
+  --tert: rgba(235, 235, 245, .3);
+  --fait: #636366;
+  --ombre: 0 6px 24px rgba(0, 0, 0, .4), 0 1px 3px rgba(0, 0, 0, .3);
+  color: var(--text);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -63,7 +106,7 @@ button:active:not(:disabled), a.secondary:active, a.outing:active { transform: s
   align-items: center;
   gap: 14px;
   padding: calc(var(--sat) + 10px) calc(var(--sar) + 14px) 10px calc(var(--sal) + 14px);
-  background: var(--bg);
+  background: var(--tete);
   border-radius: 0 0 var(--r-l) var(--r-l);
   box-shadow: var(--ombre);
   transition: background-color .25s;
@@ -108,7 +151,7 @@ body.navigating #fabs { transform: translateY(90px); }
   display: grid;
   place-items: center;
   /* Reflet fin en haut, ombre douce : le bouton se détache de la carte sans effet coûteux. */
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 0 0 .5px rgba(255, 255, 255, .12), var(--ombre);
+  box-shadow: var(--ombre);
 }
 .fab:active { transform: scale(.92); }
 .fab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -117,7 +160,7 @@ body.navigating #fabs { transform: translateY(90px); }
 .fab.on { background: var(--accent); color: var(--on-accent); }
 #btn-north svg { stroke: none; }
 #btn-north .north { fill: var(--accent); }
-#btn-north .south { fill: var(--text); opacity: .75; }
+#btn-north .south { fill: var(--text); opacity: .55; }
 #btn-follow svg { display: none; }
 #btn-follow[data-mode="free"] .ico-locate,
 #btn-follow[data-mode="north"] .ico-north,
@@ -132,7 +175,7 @@ body.navigating #fabs { transform: translateY(90px); }
   background: var(--bg);
   border-radius: var(--r-l) var(--r-l) 0 0;
   padding: 16px calc(var(--sar) + 16px) calc(var(--sab) + 14px) calc(var(--sal) + 16px);
-  box-shadow: inset 0 1px 0 var(--hair), 0 -6px 24px rgba(8, 6, 40, .28);
+  box-shadow: 0 0 0 .5px var(--hair), 0 -6px 24px rgba(0, 0, 0, .16);
   contain: layout paint style;
 }
 #panel h1 { margin: 0 0 4px; font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
@@ -149,7 +192,7 @@ body.navigating #fabs { transform: translateY(90px); }
 .stats.big { margin-bottom: 4px; }
 
 #nav-handle { display: block; width: 100%; background: none; padding: 0 0 10px; margin-top: -6px; }
-#nav-handle i { display: block; width: 36px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .28); margin: 0 auto; }
+#nav-handle i { display: block; width: 36px; height: 5px; border-radius: 3px; background: var(--tert); margin: 0 auto; }
 #nav-more { animation: apparait .28s var(--glisse); }
 #nav-more { margin-top: 12px; }
 
@@ -177,7 +220,7 @@ button:disabled { opacity: .45; }
   position: fixed;
   inset: 0;
   z-index: 10;
-  background: rgba(6, 4, 30, .5);
+  background: rgba(0, 0, 0, .4);
   display: flex;
   align-items: flex-end;
   animation: voile .25s ease-out;
@@ -190,7 +233,7 @@ button:disabled { opacity: .45; }
   -webkit-overflow-scrolling: touch;
   background: var(--bg);
   border-radius: var(--r-l) var(--r-l) 0 0;
-  box-shadow: inset 0 1px 0 var(--hair);
+  box-shadow: 0 0 0 .5px var(--hair);
   padding: 14px calc(var(--sar) + 16px) calc(var(--sab) + 18px) calc(var(--sal) + 16px);
   animation: monte .36s var(--glisse);
   will-change: transform;
@@ -199,7 +242,7 @@ button:disabled { opacity: .45; }
 .sheet.ferme .sheet-body { animation: descend .24s ease-in forwards; }
 @keyframes monte { from { transform: translateY(100%); } }
 @keyframes descend { to { transform: translateY(100%); } }
-@keyframes voile { from { background-color: rgba(6, 4, 30, 0); } }
+@keyframes voile { from { background-color: rgba(0, 0, 0, 0); } }
 @keyframes apparait { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) {
   .sheet, .sheet-body, .sheet.ferme, .sheet.ferme .sheet-body, #nav-more, #toast { animation-duration: 1ms !important; }
@@ -207,7 +250,7 @@ button:disabled { opacity: .45; }
 }
 .sheet header { display: flex; align-items: center; justify-content: space-between; position: sticky; top: -14px; background: var(--bg); margin: -14px 0 0; padding: 22px 0 8px; z-index: 1; touch-action: none; }
 /* Poignée : la feuille se referme en tirant son en-tête vers le bas. */
-.sheet header::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgba(255, 255, 255, .28); }
+.sheet header::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--tert); }
 .sheet h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
 .sheet h3 { margin: 24px 4px 8px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .sheet p { color: var(--muted); margin: 8px 0 12px; }
@@ -233,9 +276,9 @@ button:disabled { opacity: .45; }
 .item:active:not(:disabled) { transform: none; opacity: 1; background: var(--line); }
 .item small { display: block; font-weight: 400; font-size: 14px; letter-spacing: 0; color: var(--muted); margin-top: 2px; }
 /* Chevron à droite, comme dans une liste de réglages */
-.item::after { content: ""; position: absolute; right: 18px; top: 50%; width: 9px; height: 9px; margin-top: -5px; border-right: 2px solid rgba(255, 255, 255, .32); border-top: 2px solid rgba(255, 255, 255, .32); transform: rotate(45deg); }
+.item::after { content: ""; position: absolute; right: 18px; top: 50%; width: 9px; height: 9px; margin-top: -5px; border-right: 2px solid var(--tert); border-top: 2px solid var(--tert); transform: rotate(45deg); }
 .item.selected { box-shadow: inset 0 0 0 2px var(--accent); }
-.item.selected::after { width: 7px; height: 13px; margin-top: -9px; border: solid var(--accent); border-width: 0 2.5px 2.5px 0; }
+.item.selected::after { width: 7px; height: 13px; margin-top: -9px; border: solid var(--accent-t); border-width: 0 2.5px 2.5px 0; }
 /* Listes à choix (fonds de carte, calques, variantes) : seule la coche compte, pas de chevron */
 #sheet-layers .item:not(.selected)::after, #br-body .item:not(.selected)::after { display: none; }
 /* Listes groupées : les lignes se touchent, séparées par un trait fin */
@@ -253,7 +296,7 @@ button:disabled { opacity: .45; }
   padding: 0 12px;
   padding-right: 40px;
   -webkit-appearance: none; appearance: none;
-  background: var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%23bbb6dc' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 6 3.5-3.5L9.5 6M2.5 10 6 13.5 9.5 10'/%3E%3C/svg%3E") no-repeat right 14px center / 12px 16px;
+  background: var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%238e8e93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 6 3.5-3.5L9.5 6M2.5 10 6 13.5 9.5 10'/%3E%3C/svg%3E") no-repeat right 14px center / 12px 16px;
   border: 0;
   box-shadow: inset 0 0 0 1px var(--hair);
   border-radius: var(--r-m);
@@ -287,7 +330,7 @@ button:disabled { opacity: .45; }
 /* Dans la fiche, la croix ne dépasse pas : sinon la fiche glisse de côté. */
 #view-browse .close { margin: -6px -6px 0 0; }
 .browse-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.kicker { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); }
+.kicker { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--accent-t); }
 .browse-title { font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -.015em; }
 #view-browse .stats b { font-size: 17px; }
 #view-browse h3 { margin: 16px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
@@ -302,7 +345,7 @@ a.outing {
   display: block; padding: 10px 12px; margin-bottom: 6px; border-radius: var(--r-s);
   background: var(--bg2); color: var(--text); text-decoration: none; font-size: 15px;
 }
-a.outing b { color: var(--accent); font-variant-numeric: tabular-nums; }
+a.outing b { color: var(--accent-t); font-variant-numeric: tabular-nums; }
 a.outing small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 .sheet-body.tall { height: 88%; }
 input.text {
@@ -314,15 +357,15 @@ input.text:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
 input.text::placeholder { color: var(--muted); }
 
 /* --- Contrôle sans réseau --- */
-.offline-check { margin: 10px 0 2px; font-size: 15px; line-height: 1.4; color: #ffd08a; }
+#panel .offline-check, .offline-check { margin: 10px 0 2px; font-size: 15px; line-height: 1.4; color: var(--warn-t); }
 .offline-check:empty { display: none; }
-.offline-check.ok { color: #9be3b0; }
+#panel .offline-check.ok, .offline-check.ok { color: var(--ok-t); }
 
 /* --- Installation --- */
 .note.state { margin-top: 10px; padding: 10px 12px; border-radius: var(--r-s); background: var(--bg2); color: var(--text); }
-.note.state.ok { color: #9be3b0; }
+.note.state.ok { color: var(--ok-t); }
 button.wide { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 10px; }
-button.wide svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+button.wide svg { width: 22px; height: 22px; fill: none; stroke: var(--accent-t); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .install-head { display: flex; align-items: center; gap: 14px; margin: 6px 0 4px; }
 .install-head img { flex: none; border-radius: 15px; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
 .install-head p { margin: 0; }
@@ -330,7 +373,7 @@ button.wide svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); 
 .steps li { counter-increment: etape; position: relative; padding: 12px 12px 12px 54px; margin-bottom: 8px; border-radius: var(--r-m); background: var(--bg2); font-size: 17px; line-height: 1.45; }
 .steps li::before { content: counter(etape); position: absolute; left: 12px; top: 11px; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 800; display: grid; place-items: center; }
 .steps b { color: var(--text); }
-.steps svg { width: 22px; height: 22px; vertical-align: -5px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.steps svg { width: 22px; height: 22px; vertical-align: -5px; fill: none; stroke: var(--accent-t); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* --- Message temporaire --- */
 #toast {
@@ -343,8 +386,7 @@ button.wide svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); 
   max-width: calc(100% - 32px);
   padding: 12px 18px;
   border-radius: 20px;
-  background: #0b0926;
-  color: #fff;
+  background: rgba(28, 28, 30, .97);
   font-weight: 600;
   text-align: center;
   box-shadow: 0 0 0 .5px rgba(255, 255, 255, .16), var(--ombre);
@@ -353,7 +395,7 @@ button.wide svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); 
 @keyframes bulle { from { opacity: 0; transform: translate(-50%, -10px) scale(.96); } }
 
 /* Haut de l'écran : un léger voile garde l'heure et la batterie lisibles sur la carte claire. */
-#voile-haut { position: fixed; top: 0; left: 0; right: 0; height: calc(var(--sat) + 6px); z-index: 3; pointer-events: none; background: linear-gradient(rgba(31, 26, 84, .5), rgba(31, 26, 84, 0)); }
+#voile-haut { position: fixed; top: 0; left: 0; right: 0; height: calc(var(--sat) + 6px); z-index: 3; pointer-events: none; background: linear-gradient(rgba(0, 0, 0, .34), rgba(0, 0, 0, 0)); }
 
 /* --- Carte --- */
 .maplibregl-ctrl-bottom-right { bottom: var(--map-pad, 0px); }
@@ -388,7 +430,7 @@ button.wide svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); 
   font-size: 12px;
   font-weight: 700;
   color: #fff;
-  background: #1f1a54;
+  background: #1c1c1e;
   border: 2px solid #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, .5);
   white-space: nowrap;
@@ -426,5 +468,5 @@ button.wide svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); 
 }
 
 /* Action qui retire quelque chose : en rouge, sans chevron */
-.item.retire { color: #ff8f93; text-align: center; padding-right: 16px; }
+.item.retire { color: var(--alert-t); text-align: center; padding-right: 16px; }
 .item.retire::after { display: none; }
