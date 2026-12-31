@@ -21,6 +21,7 @@
 <body>
 
 <div id="map"></div>
+<div id="voile-haut" aria-hidden="true"></div>
 
 <!-- Bandeau de guidage (en haut) -->
 <div id="guide" hidden>
@@ -137,15 +138,21 @@
 <div class="sheet" id="sheet-menu" hidden>
   <div class="sheet-body">
     <header><h2>Menu</h2><button class="close" data-close aria-label="Fermer">×</button></header>
-    <button class="item" id="item-install" data-action="install">Télécharger l'appli<small>Comment la mettre sur l'écran d'accueil du téléphone</small></button>
-    <button class="item" data-action="search">Chercher un itinéraire<small>Sommet, col, itinéraire Camptocamp ou trace hivernale IGN du Queyras</small></button>
-    <button class="item" data-action="load">Charger une trace GPX<small>Depuis les fichiers du téléphone</small></button>
-    <button class="item" data-action="reverse" data-needs-track>Inverser le sens de la trace<small>Pour la parcourir dans l'autre sens</small></button>
-    <button class="item" data-action="offline">Carte hors-ligne<small>Télécharger la carte autour de la trace ou de tout le massif</small></button>
-    <button class="item" data-action="position">Ma position<small>Coordonnées à donner aux secours</small></button>
-    <button class="item" data-action="export" id="item-export">Exporter mon parcours<small id="export-info">Aucun parcours enregistré</small></button>
-    <button class="item" data-action="settings">Réglages<small>Alertes, voix, vitesses</small></button>
-    <button class="item" data-action="unload" data-needs-track>Retirer la trace</button>
+    <div class="groupe">
+      <button class="item" id="item-install" data-action="install">Télécharger l'appli<small>Comment la mettre sur l'écran d'accueil du téléphone</small></button>
+      <button class="item" data-action="search">Chercher un itinéraire<small>Sommet, col, itinéraire Camptocamp ou trace hivernale IGN du Queyras</small></button>
+      <button class="item" data-action="load">Charger une trace GPX<small>Depuis les fichiers du téléphone</small></button>
+    </div>
+    <div class="groupe">
+      <button class="item" data-action="offline">Carte hors-ligne<small>Télécharger la carte autour de la trace ou de tout le massif</small></button>
+      <button class="item" data-action="position">Ma position<small>Coordonnées à donner aux secours</small></button>
+      <button class="item" data-action="reverse" data-needs-track>Inverser le sens de la trace<small>Pour la parcourir dans l'autre sens</small></button>
+      <button class="item" data-action="export" id="item-export">Exporter mon parcours<small id="export-info">Aucun parcours enregistré</small></button>
+    </div>
+    <div class="groupe">
+      <button class="item" data-action="settings">Réglages<small>Alertes, voix, vitesses</small></button>
+    </div>
+    <button class="item retire" data-action="unload" data-needs-track>Retirer la trace</button>
     <p class="note state" id="offline-state"></p>
     <p class="note">Une application ne remplace ni la carte, ni l'altimètre, ni le jugement sur le terrain. Garde la batterie au chaud.</p>
   </div>
