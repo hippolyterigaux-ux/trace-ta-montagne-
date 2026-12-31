@@ -239,7 +239,8 @@ input.text {
 input.text::placeholder { color: var(--muted); }
 
 /* --- Installation --- */
-button.link { display: block; width: 100%; min-height: 48px; margin-top: 8px; background: none; color: var(--accent); font-weight: 700; font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
+button.wide { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 10px; }
+button.wide svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .install-head { display: flex; align-items: center; gap: 14px; margin: 6px 0 4px; }
 .install-head img { flex: none; border-radius: 14px; }
 .install-head p { margin: 0; }

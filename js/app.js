@@ -3,7 +3,7 @@
 import { distance, bearing, angleDiff, cardinal, circleRing } from './geo.js';
 import { parseGpx, buildGpx } from './gpx.js';
 import { buildTrack, reversePoints, progress, estimateTime, geoidHeight, at } from './nav.js';
-import { BASEMAPS, OVERLAYS, RELIEF, HILLSHADE, offlinePlan, downloadTiles, cacheStats, clearTiles } from './maps.js';
+import { BASEMAPS, OVERLAYS, RELIEF, HILLSHADE, aroundPlan, offlinePlan, downloadTiles, cacheStats, clearTiles } from './maps.js';
 import { store } from './store.js';
 import { loadMassif, massifGeojson, routesGeojson, search, frDate, conditionText, PLACE_TYPES } from './explore.js';
 import { speak, beep, vibrate, unlockAudio, setVoiceEnabled, sayDistance } from './voice.js';
@@ -18,6 +18,7 @@ const DEFAULTS = {
   basemap: 'ign-plan',
   overlays: ['ign-pentes', 'ombrage'],
   routes: true, // itinéraires Camptocamp affichés sur la carte
+  preload: true, // précharge la carte autour de la vue pour un zoom fluide
   threshold: 50, // m : écart à partir duquel on est « hors trace »
   voice: true,
   turns: true,
@@ -267,6 +268,7 @@ function recenter(first = false) {
 function set3d(on) {
   settings.threeD = on;
   saveSettings();
+  schedulePreload();
   $('btn-3d').classList.toggle('on', on);
   mapReady.then(() => {
     if (on) {
@@ -1023,6 +1025,36 @@ function renderLayers() {
   }
 }
 
+// Préchargement autour de la vue : quand on dézoome (surtout en 3D), la carte
+// et le relief des niveaux moins détaillés sont déjà dans le téléphone.
+let preAbort = null;
+let preTimer = 0;
+let preKey = '';
+function schedulePreload() {
+  clearTimeout(preTimer);
+  if (!settings.preload || !navigator.onLine || navigator.connection?.saveData || !('caches' in window)) return;
+  preTimer = setTimeout(preloadAround, 600);
+}
+async function preloadAround() {
+  if (offAbort) return; // un téléchargement hors-ligne est en cours : on ne le concurrence pas
+  const c = map.getCenter();
+  const tileZoom = Math.round(map.getZoom()) + 1;
+  const needRelief = settings.threeD || settings.overlays.includes(HILLSHADE.id);
+  // Même zone et même niveau que la dernière fois : rien à faire.
+  const key = [tileZoom, c.lng.toFixed(2), c.lat.toFixed(2), settings.basemap, settings.overlays.join(), needRelief].join('|');
+  if (key === preKey) return;
+  preKey = key;
+  preAbort?.abort();
+  preAbort = new AbortController();
+  const layers = activeLayers().filter((l) => l !== RELIEF);
+  const jobs = aroundPlan(c.lat, c.lng, tileZoom, layers, needRelief ? RELIEF : null, settings.threeD);
+  try {
+    await downloadTiles(jobs, () => {}, preAbort.signal);
+  } catch {}
+}
+map.on('moveend', schedulePreload);
+mapReady.then(schedulePreload);
+
 // Hors-ligne
 let offAbort = null;
 function activeLayers() {
@@ -1185,6 +1217,7 @@ bindSetting('set-status', 'statusEvery');
 bindSetting('set-up', 'up');
 bindSetting('set-down', 'down');
 bindSetting('set-geoid', 'geoid', String);
+bindSetting('set-preload', 'preload');
 
 // ----------------------------------------------- Itinéraires sur la carte
 
@@ -1401,10 +1434,12 @@ const isStandalone = window.matchMedia('(display-mode: standalone)').matches || 
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let installPrompt = null; // invite d'installation fournie par le navigateur (Android, ordinateur)
 
+const appUrl = location.origin + location.pathname;
+
 function showInstall() {
-  const on = !isStandalone;
-  $('btn-install').hidden = !on;
-  $('item-install').hidden = !on;
+  // Sur l'écran d'accueil de l'appli tant qu'elle n'est pas installée ;
+  // toujours dans le menu, pour pouvoir l'expliquer à quelqu'un d'autre.
+  $('btn-install').hidden = isStandalone;
 }
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
@@ -1413,7 +1448,6 @@ window.addEventListener('beforeinstallprompt', (e) => {
 window.addEventListener('appinstalled', () => {
   installPrompt = null;
   $('btn-install').hidden = true;
-  $('item-install').hidden = true;
   closeSheets();
 });
 
@@ -1430,8 +1464,18 @@ async function install() {
   // Sinon (iPhone notamment), seul l'utilisateur peut le faire : on le guide.
   $('install-ios').hidden = !isIOS;
   $('install-other').hidden = isIOS;
+  $('install-done').hidden = !isStandalone;
+  $('install-url').textContent = appUrl.replace(/^https?:\/\//, '');
   openSheet('sheet-install');
 }
+$('install-copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(appUrl);
+    toast('Lien copié.');
+  } catch {
+    toast(appUrl, 8000);
+  }
+};
 showInstall();
 
 // ------------------------------------------------------------------ Actions

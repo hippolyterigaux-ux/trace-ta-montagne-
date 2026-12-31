@@ -57,7 +57,10 @@
       <button class="secondary" data-action="search">Chercher</button>
       <button class="primary" data-action="load">Charger un GPX</button>
     </div>
-    <button class="link" id="btn-install" data-action="install" hidden>Installer l'appli sur le téléphone</button>
+    <button class="secondary wide" id="btn-install" data-action="install" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>
+      Télécharger l'appli
+    </button>
   </div>
 
   <!-- Fiche d'un itinéraire ou d'un lieu touché sur la carte -->
@@ -127,7 +130,7 @@
 <div class="sheet" id="sheet-menu" hidden>
   <div class="sheet-body">
     <header><h2>Menu</h2><button class="close" data-close aria-label="Fermer">×</button></header>
-    <button class="item" id="item-install" data-action="install" hidden>Installer l'appli<small>Son icône sur l'écran d'accueil, en plein écran et sans réseau</small></button>
+    <button class="item" id="item-install" data-action="install">Télécharger l'appli<small>Comment la mettre sur l'écran d'accueil du téléphone</small></button>
     <button class="item" data-action="search">Chercher un itinéraire<small>Sommet, col ou itinéraire Camptocamp du Queyras</small></button>
     <button class="item" data-action="load">Charger une trace GPX<small>Depuis les fichiers du téléphone</small></button>
     <button class="item" data-action="reverse" data-needs-track>Inverser le sens de la trace<small>Pour la parcourir dans l'autre sens</small></button>
@@ -143,11 +146,12 @@
 <!-- Installation -->
 <div class="sheet" id="sheet-install" hidden>
   <div class="sheet-body">
-    <header><h2>Installer l'appli</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+    <header><h2>Télécharger l'appli</h2><button class="close" data-close aria-label="Fermer">×</button></header>
     <div class="install-head">
       <img src="icons/icon-192.png" alt="" width="64" height="64">
       <p>L'appli s'ajoute à l'écran d'accueil avec son icône. Elle s'ouvre ensuite en plein écran et fonctionne sans réseau.</p>
     </div>
+    <p class="estimate" id="install-done" hidden>L'appli est déjà installée sur ce téléphone. Pour la mettre sur un autre, ouvre son adresse dans le navigateur de cet autre téléphone, puis suis ces étapes.</p>
     <ol class="steps" id="install-ios">
       <li>Touche le bouton <b>Partager</b>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>
@@ -161,6 +165,8 @@
       <li>Confirme avec <b>Installer</b>.</li>
     </ol>
     <p class="note">Sur iPhone, seul Safari propose « Sur l'écran d'accueil ». Si tu ne le vois pas, ouvre cette page dans Safari.</p>
+    <p class="coords small" id="install-url"></p>
+    <button class="secondary" id="install-copy">Copier le lien de l'appli</button>
   </div>
 </div>
 
@@ -259,6 +265,8 @@
         <option value="60">Toutes les heures</option>
       </select>
     </label>
+    <label class="check"><input type="checkbox" id="set-preload"> Précharger la carte autour de moi</label>
+    <p class="note">Rend le zoom plus fluide, surtout en 3D. Consomme quelques Mo de données quand tu explores une nouvelle zone.</p>
     <h3>Estimation de la durée</h3>
     <label class="field">Vitesse de montée
       <select id="set-up">

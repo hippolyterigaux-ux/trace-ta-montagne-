@@ -1,6 +1,6 @@
 // Fonds de carte, calques de pentes et téléchargement hors-ligne.
 
-import { corridorTiles } from './geo.js';
+import { corridorTiles, lonToTileX, latToTileY } from './geo.js';
 
 const IGN = 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal&TILEMATRIXSET=PM';
 // Clé publique de l'IGN pour la carte SCAN 25 (usage personnel).
@@ -85,8 +85,10 @@ export const RELIEF = {
   id: 'relief',
   name: 'Relief 3D',
   url: 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
-  maxzoom: 13,
-  offlineMinzoom: 9, // la vue inclinée montre aussi le relief lointain
+  // Niveau 12 : environ 27 m par point, la finesse réelle des données. Un seul
+  // niveau sert ainsi pour tous les zooms rapprochés, sans rechargement.
+  maxzoom: 12,
+  offlineMinzoom: 8, // la vue inclinée montre aussi le relief lointain
   minBuffer: 5000,
   avgKb: 120,
   attribution: 'Relief : Mapzen, AWS Terrain Tiles',
@@ -184,6 +186,46 @@ export async function downloadTiles(jobs, onProgress, signal) {
     start = end;
   }
   return { done, failed, total, aborted: !!signal?.aborted };
+}
+
+/**
+ * Tuiles à précharger autour d'un point pour que le dézoom soit immédiat :
+ * pour chaque calque, les niveaux moins détaillés que celui affiché, sur un
+ * pavé centré sur la position. tileZoom : niveau de tuiles actuellement affiché.
+ * wide : vue inclinée (3D), qui montre plus de terrain sur les côtés et au loin.
+ */
+export function aroundPlan(lat, lon, tileZoom, layers, relief, wide = false) {
+  const jobs = [];
+  const add = (layer, z, rx, ry) => {
+    if (z < 5) return;
+    const n = 2 ** z;
+    const cx = Math.floor(lonToTileX(lon, z));
+    const cy = Math.floor(latToTileY(lat, z));
+    for (let x = cx - rx; x <= cx + rx; x++) {
+      for (let y = cy - ry; y <= cy + ry; y++) {
+        if (x >= 0 && y >= 0 && x < n && y < n) jobs.push({ url: tileUrl(layer, z, x, y), layer });
+      }
+    }
+  };
+  for (const layer of layers) {
+    const seen = new Set();
+    for (let dz = 1; dz <= 3; dz++) {
+      const z = Math.min(tileZoom - dz, layer.maxzoom);
+      if (seen.has(z)) continue;
+      seen.add(z);
+      // Écran en hauteur : 3 tuiles de large, 5 de haut. En 3D, le premier niveau
+      // est élargi ; les suivants couvrent déjà deux et quatre fois plus de terrain.
+      if (wide && dz === 1) add(layer, z, 2, 3);
+      else add(layer, z, 1, 2);
+    }
+  }
+  if (relief) {
+    // Le relief se charge par niveaux entiers plus larges : on prend aussi les
+    // niveaux lointains, que la vue inclinée affiche jusqu'à l'horizon.
+    const top = Math.min(relief.maxzoom, tileZoom - 1);
+    for (let z = top; z >= Math.max(8, top - 3); z--) add(relief, z, 1, wide && z === top ? 2 : 1);
+  }
+  return jobs;
 }
 
 export async function cacheStats() {
