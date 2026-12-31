@@ -1,6 +1,6 @@
 // Service worker : rend l'application et les cartes disponibles sans réseau.
 
-const VERSION = 'v801';
+const VERSION = 'v802';
 const SHELL_CACHE = `appli-${VERSION}`;
 
 const SHELL = [
@@ -19,6 +19,11 @@ const SHELL = [
   'js/explore.js',
   'js/hiver.js',
   'potes.css',
+  'bra.css',
+  'js/bra.js',
+  'js/bra-vue.js',
+  'donnees/massifs-bra.json',
+  'js/potes/avalanche.js',
   'js/potes/potes.js',
   'js/potes/config.js',
   'js/potes/contexte.js',

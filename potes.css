@@ -420,3 +420,8 @@ body.navigating #potes-apercu { display: none; }
 
 /* Administration : la ligne « vu le … » d'un compte peut passer à la ligne plutôt que d'être coupée. */
 .p-page-admin .p-membre-qui small { white-space: normal; }
+
+/* Bulletin d'avalanche sur l'accueil et sa page */
+#accueil-bra { margin: 0 0 14px; }
+.p-bra .p-corps { padding-bottom: 32px; }
+.p-bra h3 { margin: 20px 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }

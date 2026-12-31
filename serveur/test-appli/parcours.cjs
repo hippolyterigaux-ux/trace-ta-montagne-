@@ -551,8 +551,8 @@ const XSS_NOM = '<img src=x onerror=window.__xss=3>Léa';
     // ================================================================= 19. Sans réseau
     await b.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 20000 });
     await sleep(1500);
-    v = await b.evaluate(async () => { const out = []; for (const nom of await caches.keys()) for (const r of await (await caches.open(nom)).keys()) if (new URL(r.url).pathname.startsWith('/api/')) out.push(r.url); return { api: out, potes: (await (await caches.open((await caches.keys()).find((k) => k.startsWith('appli-')))).keys()).filter((r) => /potes/.test(r.url)).length }; });
-    verifier(v.api.length === 0 && v.potes === 16, 'service worker : les fichiers « potes » sont enregistrés, rien de /api/ n\'est gardé', JSON.stringify(v));
+    v = await b.evaluate(async () => { const out = []; for (const nom of await caches.keys()) for (const r of await (await caches.open(nom)).keys()) if (new URL(r.url).pathname.startsWith('/api/')) out.push(r.url); const garde = await (await caches.open((await caches.keys()).find((k) => k.startsWith('appli-')))).keys(); return { api: out, potes: garde.filter((r) => /potes/.test(r.url)).length, bra: garde.filter((r) => /\/bra\.css|\/js\/bra(-vue)?\.js|massifs-bra\.json/.test(r.url)).length }; });
+    verifier(v.api.length === 0 && v.potes === 17 && v.bra === 4, 'service worker : les fichiers « potes » sont enregistrés, rien de /api/ n\'est gardé', JSON.stringify(v));
     await B.ctx.setOffline(true);
     await b.reload();
     await carteChargee(b, 30000);

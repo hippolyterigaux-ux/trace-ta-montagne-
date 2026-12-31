@@ -1,0 +1,30 @@
+/* Bulletin d'avalanche */
+.bra-carte { display: block; width: 100%; text-align: left; background: var(--bg2); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 14px; font: inherit; }
+.bra-tete { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.bra-tete b { font-size: 19px; }
+.bra-kicker { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.bra-risques { display: grid; gap: 8px; }
+.bra-risque { display: flex; align-items: center; gap: 12px; }
+.bra-risque > div { display: flex; flex-direction: column; min-width: 0; }
+.bra-risque b { font-size: 16px; }
+.bra-risque span { color: var(--muted); font-size: 14px; line-height: 1.35; }
+.bra-niv { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; font-weight: 800; font-size: 18px; }
+.bra-niv.grand { width: 46px; height: 46px; border-radius: 12px; font-size: 26px; }
+.bra-titre { margin: 10px 0 0 !important; color: var(--text) !important; font-weight: 700; font-size: 14px; line-height: 1.35; }
+.bra-validite { margin: 10px 0 0 !important; font-size: 13px; color: var(--muted) !important; }
+.bra-validite.perime { color: #fff !important; background: var(--alert); border-radius: 10px; padding: 9px 11px; font-weight: 700; font-size: 14px; }
+.bra-carte.perime .bra-risques, .bra-carte.perime .bra-titre { opacity: .45; }
+.bra-source { margin: 6px 0 0 !important; font-size: 12px; color: var(--muted) !important; }
+.bra-detail .bra-validite { margin: 0 0 12px !important; }
+.bra-detail .bra-texte { color: var(--text); font-size: 15px; line-height: 1.5; margin: 6px 0; }
+.bra-detail .bra-risque { margin: 6px 0; }
+.bra-pentes { display: flex; align-items: center; gap: 16px; }
+.bra-rose { width: 112px; height: 112px; flex: none; }
+.bra-rose path { stroke: var(--bg); stroke-width: 2; }
+.bra-rose path.on { fill: var(--accent); }
+.bra-rose path.off { fill: var(--line); }
+.bra-rose text { fill: var(--muted); font-size: 11px; font-weight: 700; }
+.bra-neige { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.bra-neige > div { background: var(--bg2); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; }
+.bra-neige span { color: var(--muted); font-size: 12px; }
+.bra-lien { display: inline-block; margin: 14px 0 4px; color: var(--accent); font-weight: 700; }

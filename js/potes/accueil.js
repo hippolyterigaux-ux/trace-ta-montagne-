@@ -6,6 +6,7 @@ import { appel, session } from './api.js';
 import { app, bus } from './contexte.js';
 import { h, icone, vider, fmtM, fmtMoment, ajouter } from './outils.js';
 import { creerFil } from './fil.js';
+import { brancherBulletin } from './avalanche.js';
 import { ouvrirPublication, lireBrouillon } from './publier.js';
 import { ouvrirMembres } from './profil.js';
 
@@ -83,12 +84,17 @@ export function rendreAccueil(racine) {
   }
   peindrePosition();
   const horloge = setInterval(() => {
-    if (!racine.hidden && racine.isConnected) peindrePosition();
+    if (!racine.hidden && racine.isConnected) {
+      peindrePosition();
+      bulletin.rafraichir(); // se limite tout seul (au plus un appel réseau par minute)
+    }
   }, 2000);
 
-  // Emplacement réservé au bulletin d'estimation du risque d'avalanche (à venir) :
-  // vide et caché pour l'instant, il suffira de le remplir et de retirer `hidden`.
+  // Bulletin d'estimation du risque d'avalanche du massif où l'on se trouve
+  // (caché tant qu'aucun bulletin n'a pu être lu).
   const bra = h('div', { id: 'accueil-bra', hidden: true });
+  const bulletin = brancherBulletin(bra);
+  bulletin.rafraichir();
 
   // --- Brouillon en attente (publication interrompue faute de réseau) ---
   const brouillon = h('div', { class: 'p-bandeau', hidden: true });
