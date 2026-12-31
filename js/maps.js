@@ -73,8 +73,20 @@ export const OVERLAYS = [
   },
 ];
 
+/** Relief (altitudes) utilisé pour la vue 3D. */
+export const RELIEF = {
+  id: 'relief',
+  name: 'Relief 3D',
+  url: 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
+  maxzoom: 13,
+  offlineMinzoom: 9, // la vue inclinée montre aussi le relief lointain
+  minBuffer: 5000,
+  avgKb: 120,
+  attribution: 'Relief : Mapzen, AWS Terrain Tiles',
+};
+
 /** Hôtes dont les tuiles sont mises en cache (doit rester identique à sw.js). */
-export const TILE_HOSTS = ['data.geopf.fr', 'tile.opentopomap.org', 'wmts.geo.admin.ch'];
+export const TILE_HOSTS = ['data.geopf.fr', 'tile.opentopomap.org', 'wmts.geo.admin.ch', 's3.amazonaws.com'];
 export const TILE_CACHE = 'tuiles-v1';
 
 export function tileUrl(layer, z, x, y) {
@@ -91,7 +103,9 @@ export function offlinePlan(points, layers, buffer, zMax) {
   const jobs = [];
   for (const layer of layers) {
     const top = Math.min(zMax, layer.offlineMaxzoom ?? layer.maxzoom);
-    for (const [z, x, y] of corridorTiles(points, buffer, OFFLINE_MIN_ZOOM, top)) {
+    const bottom = layer.offlineMinzoom ?? OFFLINE_MIN_ZOOM;
+    const width = Math.max(buffer, layer.minBuffer ?? 0);
+    for (const [z, x, y] of corridorTiles(points, width, bottom, top)) {
       jobs.push({ url: tileUrl(layer, z, x, y), layer });
     }
   }

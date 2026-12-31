@@ -1,9 +1,9 @@
 // Service worker : rend l'application et les cartes disponibles sans réseau.
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL_CACHE = `appli-${VERSION}`;
 const TILE_CACHE = 'tuiles-v1'; // doit rester identique à js/maps.js
-const TILE_HOSTS = ['data.geopf.fr', 'tile.opentopomap.org', 'wmts.geo.admin.ch'];
+const TILE_HOSTS = ['data.geopf.fr', 'tile.opentopomap.org', 'wmts.geo.admin.ch', 's3.amazonaws.com'];
 
 const SHELL = [
   './',

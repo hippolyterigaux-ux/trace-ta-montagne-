@@ -3,7 +3,7 @@
 import { distance, bearing, angleDiff, cardinal, circleRing } from './geo.js';
 import { parseGpx, buildGpx } from './gpx.js';
 import { buildTrack, reversePoints, progress, estimateTime, geoidHeight, at } from './nav.js';
-import { BASEMAPS, OVERLAYS, offlinePlan, downloadTiles, cacheStats, clearTiles } from './maps.js';
+import { BASEMAPS, OVERLAYS, RELIEF, offlinePlan, downloadTiles, cacheStats, clearTiles } from './maps.js';
 import { store } from './store.js';
 import { speak, beep, vibrate, unlockAudio, setVoiceEnabled, sayDistance } from './voice.js';
 
@@ -25,6 +25,7 @@ const DEFAULTS = {
   geoid: 'auto',
   buffer: 2000,
   offlineZoom: 16,
+  threeD: false,
 };
 
 function loadSettings() {
@@ -89,6 +90,14 @@ function rasterStyle() {
       layout: { visibility: settings.overlays.includes(o.id) ? 'visible' : 'none' },
     });
   }
+  style.sources.relief = {
+    type: 'raster-dem', tiles: [RELIEF.url], tileSize: 256, maxzoom: RELIEF.maxzoom,
+    encoding: 'terrarium', attribution: RELIEF.attribution,
+  };
+  style.sky = {
+    'sky-color': '#7fb2e5', 'horizon-color': '#e6eef5', 'fog-color': '#e6eef5',
+    'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.2,
+  };
   return style;
 }
 
@@ -107,6 +116,7 @@ const map = new maplibregl.Map({
 });
 map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
 map.touchZoomRotate.disableRotation();
+map.touchPitch.disable();
 map.keyboard.disableRotation();
 window.__map = map; // pour les tests
 
@@ -178,7 +188,7 @@ let zoomTarget = null; // zoom à atteindre tant que l'utilisateur n'a pas zoom�
 function setFollow(mode) {
   state.follow = mode;
   $('btn-follow').dataset.mode = mode;
-  if (mode === 'north') map.easeTo({ bearing: 0, duration: 300 });
+  if (mode === 'north') map.easeTo({ bearing: 0, duration: 300, freezeElevation: settings.threeD });
   if (mode === 'free') zoomTarget = null;
   else {
     if (map.getZoom() < 13.6 || startingNav) zoomTarget = FOLLOW_ZOOM;
@@ -197,7 +207,30 @@ function recenter(first = false) {
   if (state.follow === 'north') opts.bearing = 0;
   // Position un peu sous le centre : on voit plus loin devant soi.
   opts.padding = mapPadding();
+  if (settings.threeD) opts.freezeElevation = true;
   map.easeTo(opts);
+}
+
+// Vue 3D : la carte est plaquée sur le relief et inclinée.
+function set3d(on) {
+  settings.threeD = on;
+  saveSettings();
+  $('btn-3d').classList.toggle('on', on);
+  mapReady.then(() => {
+    if (on) {
+      map.setMaxPitch(70);
+      map.setTerrain({ source: 'relief', exaggeration: 1.2 });
+      map.touchPitch.enable();
+      // freezeElevation : sans cette option, la carte ignore le relief qui finit
+      // de se charger après l'animation et la caméra reste au niveau de la mer.
+      map.easeTo({ pitch: 60, duration: 600, freezeElevation: true });
+    } else {
+      map.jumpTo({ pitch: 0 });
+      map.setTerrain(null);
+      map.setMaxPitch(0);
+      map.touchPitch.disable();
+    }
+  });
 }
 
 function mapPadding() {
@@ -475,7 +508,7 @@ function stopNav() {
       properties: {},
     });
   }
-  map.easeTo({ bearing: 0, duration: 300 });
+  map.easeTo({ bearing: 0, duration: 300, freezeElevation: settings.threeD });
   setFollow('free');
   render();
 }
@@ -920,7 +953,7 @@ function renderLayers() {
 // Hors-ligne
 let offAbort = null;
 function activeLayers() {
-  return [BASEMAPS.find((b) => b.id === settings.basemap), ...OVERLAYS.filter((o) => settings.overlays.includes(o.id))];
+  return [BASEMAPS.find((b) => b.id === settings.basemap), ...OVERLAYS.filter((o) => settings.overlays.includes(o.id)), RELIEF];
 }
 function offJobs() {
   return offlinePlan(state.track.points, activeLayers(), settings.buffer, settings.offlineZoom);
@@ -930,12 +963,14 @@ async function renderOffline() {
   $('off-buffer').value = settings.buffer;
   $('off-zoom').value = settings.offlineZoom;
   if (state.track) {
-    const n = offJobs().length;
+    const jobs = offJobs();
+    const n = jobs.length;
+    const mb = Math.max(1, Math.round(jobs.reduce((sum, j) => sum + (j.layer.avgKb ?? 28), 0) / 1024));
     const names = activeLayers().map((l) => l.name).join(' + ');
     $('off-estimate').textContent =
       n > MAX_TILES
         ? `${names} : ${n} morceaux de carte, c'est trop. Réduis la largeur ou le niveau de détail.`
-        : `${names} : ${n} morceaux de carte, environ ${Math.max(1, Math.round((n * 28) / 1024))} Mo.`;
+        : `${names} : ${n} morceaux de carte, environ ${mb} Mo.`;
     $('off-go').disabled = n > MAX_TILES || !!offAbort;
   } else {
     $('off-estimate').textContent = "Charge d'abord une trace.";
@@ -1139,6 +1174,7 @@ $('btn-follow').onclick = () => {
   if (!state.pos) toast('Recherche du signal GPS…');
   setFollow(state.follow === 'north' ? 'heading' : 'north');
 };
+$('btn-3d').onclick = () => set3d(!settings.threeD);
 $('nav-handle').onclick = () => {
   state.expanded = !state.expanded;
   render();
@@ -1153,6 +1189,7 @@ window.addEventListener('resize', () => {
 // --------------------------------------------------------------- Démarrage
 
 $('btn-follow').dataset.mode = 'free';
+if (settings.threeD) set3d(true);
 render();
 
 (async () => {
