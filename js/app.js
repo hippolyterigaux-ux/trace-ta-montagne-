@@ -83,15 +83,21 @@ const state = {
 
 // ------------------------------------------------------------------- Carte
 
+const FAR_ZOOM = 10; // niveau de tuiles de la « vue de loin »
+
 function rasterStyle() {
   const style = { version: 8, sources: {}, layers: [] };
   style.layers.push({ id: 'fond', type: 'background', paint: { 'background-color': '#dfe5ea' } });
   for (const b of BASEMAPS) {
+    const visibility = b.id === settings.basemap ? 'visible' : 'none';
+    // « Vue de loin » : les mêmes tuiles limitées au niveau 10. Peu nombreuses,
+    // elles restent chargées sous la carte détaillée ; quand on dézoome, on les
+    // voit tout de suite (un peu floues) au lieu d'un fond vide.
+    style.sources[`${b.id}-loin`] = { type: 'raster', tiles: [b.url], tileSize: 256, maxzoom: FAR_ZOOM };
+    style.layers.push({ id: `${b.id}-loin`, type: 'raster', source: `${b.id}-loin`, layout: { visibility }, paint: { 'raster-fade-duration': 0 } });
     style.sources[b.id] = { type: 'raster', tiles: [b.url], tileSize: 256, maxzoom: b.maxzoom, attribution: b.attribution };
-    style.layers.push({
-      id: b.id, type: 'raster', source: b.id,
-      layout: { visibility: b.id === settings.basemap ? 'visible' : 'none' },
-    });
+    // En dessous du zoom 9, la vue de loin est déjà à pleine résolution.
+    style.layers.push({ id: b.id, type: 'raster', source: b.id, minzoom: FAR_ZOOM - 1, layout: { visibility } });
   }
   // Ombrage : une source d'altitudes distincte de celle de la vue 3D, comme
   // le recommande la bibliothèque (les tuiles, elles, sont les mêmes).
@@ -172,8 +178,9 @@ mapReady.then(() => {
   const empty = { type: 'FeatureCollection', features: [] };
   for (const id of ['c2c-lignes', 'c2c-lieux', 'c2c-choix']) map.addSource(id, { type: 'geojson', data: empty });
   const rond = { 'line-cap': 'round', 'line-join': 'round' };
-  map.addLayer({ id: 'c2c-bord', type: 'line', source: 'c2c-lignes', minzoom: 9, layout: rond, paint: { 'line-color': '#fff', 'line-width': 5, 'line-opacity': 0.9 } });
-  map.addLayer({ id: 'c2c-lignes', type: 'line', source: 'c2c-lignes', minzoom: 9, layout: rond, paint: { 'line-color': '#ff7a3d', 'line-width': 2.8 } });
+  map.addLayer({ id: 'c2c-bord', type: 'line', source: 'c2c-lignes', minzoom: 9, layout: rond, paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0, 11, 2.5, 13, 5], 'line-opacity': 0.9 } });
+  // Lignes fines vues de loin, pour ne pas masquer la carte.
+  map.addLayer({ id: 'c2c-lignes', type: 'line', source: 'c2c-lignes', minzoom: 9, layout: rond, paint: { 'line-color': '#ff7a3d', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 11, 1.6, 13, 2.8] } });
   // Bande large et invisible : rend les lignes faciles à toucher du doigt.
   map.addLayer({ id: 'c2c-touche', type: 'line', source: 'c2c-lignes', minzoom: 9, paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 26 } });
   map.addLayer({ id: 'c2c-choix-bord', type: 'line', source: 'c2c-choix', layout: rond, paint: { 'line-color': '#fff', 'line-width': 10 } });
@@ -978,7 +985,11 @@ function renderLayers() {
     btn.onclick = () => {
       settings.basemap = b.id;
       saveSettings();
-      for (const x of BASEMAPS) map.setLayoutProperty(x.id, 'visibility', x.id === b.id ? 'visible' : 'none');
+      for (const x of BASEMAPS) {
+        const v = x.id === b.id ? 'visible' : 'none';
+        map.setLayoutProperty(x.id, 'visibility', v);
+        map.setLayoutProperty(`${x.id}-loin`, 'visibility', v);
+      }
       renderLayers();
     };
     list.appendChild(btn);
@@ -1384,9 +1395,49 @@ loadMassif('donnees/queyras.json').then((m) => {
   showExplore();
 });
 
+// ------------------------------------------------------------ Installation
+
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let installPrompt = null; // invite d'installation fournie par le navigateur (Android, ordinateur)
+
+function showInstall() {
+  const on = !isStandalone;
+  $('btn-install').hidden = !on;
+  $('item-install').hidden = !on;
+}
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+});
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  $('btn-install').hidden = true;
+  $('item-install').hidden = true;
+  closeSheets();
+});
+
+async function install() {
+  if (installPrompt) {
+    // Le navigateur sait installer l'appli lui-même : un seul appui suffit.
+    installPrompt.prompt();
+    try {
+      await installPrompt.userChoice;
+    } catch {}
+    installPrompt = null;
+    return;
+  }
+  // Sinon (iPhone notamment), seul l'utilisateur peut le faire : on le guide.
+  $('install-ios').hidden = !isIOS;
+  $('install-other').hidden = isIOS;
+  openSheet('sheet-install');
+}
+showInstall();
+
 // ------------------------------------------------------------------ Actions
 
 const actions = {
+  install,
   'browse-close': () => closeBrowse(),
   'browse-choose': () => chooseRoute(),
   search: () => {

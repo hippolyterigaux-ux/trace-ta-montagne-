@@ -57,6 +57,7 @@
       <button class="secondary" data-action="search">Chercher</button>
       <button class="primary" data-action="load">Charger un GPX</button>
     </div>
+    <button class="link" id="btn-install" data-action="install" hidden>Installer l'appli sur le téléphone</button>
   </div>
 
   <!-- Fiche d'un itinéraire ou d'un lieu touché sur la carte -->
@@ -126,6 +127,7 @@
 <div class="sheet" id="sheet-menu" hidden>
   <div class="sheet-body">
     <header><h2>Menu</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+    <button class="item" id="item-install" data-action="install" hidden>Installer l'appli<small>Son icône sur l'écran d'accueil, en plein écran et sans réseau</small></button>
     <button class="item" data-action="search">Chercher un itinéraire<small>Sommet, col ou itinéraire Camptocamp du Queyras</small></button>
     <button class="item" data-action="load">Charger une trace GPX<small>Depuis les fichiers du téléphone</small></button>
     <button class="item" data-action="reverse" data-needs-track>Inverser le sens de la trace<small>Pour la parcourir dans l'autre sens</small></button>
@@ -135,6 +137,30 @@
     <button class="item" data-action="settings">Réglages<small>Alertes, voix, vitesses</small></button>
     <button class="item" data-action="unload" data-needs-track>Retirer la trace</button>
     <p class="note">Une application ne remplace ni la carte, ni l'altimètre, ni le jugement sur le terrain. Garde la batterie au chaud.</p>
+  </div>
+</div>
+
+<!-- Installation -->
+<div class="sheet" id="sheet-install" hidden>
+  <div class="sheet-body">
+    <header><h2>Installer l'appli</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+    <div class="install-head">
+      <img src="icons/icon-192.png" alt="" width="64" height="64">
+      <p>L'appli s'ajoute à l'écran d'accueil avec son icône. Elle s'ouvre ensuite en plein écran et fonctionne sans réseau.</p>
+    </div>
+    <ol class="steps" id="install-ios">
+      <li>Touche le bouton <b>Partager</b>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>
+        en bas de l'écran dans Safari.</li>
+      <li>Fais défiler la liste et choisis <b>« Sur l'écran d'accueil »</b>.</li>
+      <li>Touche <b>Ajouter</b>, en haut à droite.</li>
+    </ol>
+    <ol class="steps" id="install-other" hidden>
+      <li>Ouvre le <b>menu du navigateur</b> (les trois points).</li>
+      <li>Choisis <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>.</li>
+      <li>Confirme avec <b>Installer</b>.</li>
+    </ol>
+    <p class="note">Sur iPhone, seul Safari propose « Sur l'écran d'accueil ». Si tu ne le vois pas, ouvre cette page dans Safari.</p>
   </div>
 </div>
 

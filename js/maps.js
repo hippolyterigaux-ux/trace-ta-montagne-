@@ -100,7 +100,8 @@ export function tileUrl(layer, z, x, y) {
   return layer.url.replace('{z}', z).replace('{x}', x).replace('{y}', y);
 }
 
-export const OFFLINE_MIN_ZOOM = 11;
+// À partir du niveau 8 : la « vue de loin » de la carte reste ainsi disponible sans réseau.
+export const OFFLINE_MIN_ZOOM = 8;
 
 /**
  * Liste des adresses de tuiles à télécharger pour une trace.
