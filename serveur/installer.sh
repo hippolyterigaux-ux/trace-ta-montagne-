@@ -145,7 +145,7 @@ https="non"
 if [ -z "$DOMAINE" ]; then
   echo "Pas de DOMAINE donné : HTTPS non configuré."
 else
-  occupants="$( (ss -ltnpH 2>/dev/null || true) | awk '$4 ~ /:(80|443)$/' | grep -o '"[^"]*"' | tr -d '"' | sort -u | tr '\n' ' ')"
+  occupants="$( { ss -ltnpH 2>/dev/null || true; } | awk '$4 ~ /:(80|443)$/' | { grep -o '"[^"]*"' || true; } | tr -d '"' | sort -u | tr '\n' ' ')"
   if [ -n "$occupants" ] && [ "$occupants" != "caddy " ]; then
     echo "Les ports 80/443 sont déjà tenus par : $occupants"
     echo "Je ne touche pas à ce programme. Il faut lui ajouter une règle qui renvoie"
