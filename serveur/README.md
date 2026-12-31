@@ -169,6 +169,25 @@ Sans proxy devant, ne mettez **pas** `PROXY=1`.
 N'activez pas le journal des visites de Caddy (directive `log`) : les adresses des photos peuvent
 contenir le jeton de connexion du membre.
 
+## Si un Traefik tient déjà les ports 80 et 443
+
+Le script d'installation (`installer.sh`) n'installe alors pas Caddy. Si ce Traefik tourne dans
+Docker et sait déjà obtenir des certificats Let's Encrypt, le script lui **ajoute** une route, sans
+toucher à ce qu'il sert déjà :
+
+- Traefik surveille un dossier de règles (Coolify, Dokploy…) : un fichier `potes.yml` y est posé ;
+- sinon, Traefik lit les étiquettes Docker : un petit conteneur relais `potes-relais` est lancé
+  dans son réseau.
+
+Le serveur des potes écoute alors sur l'adresse du serveur dans le réseau Docker de Traefik
+(par exemple `172.18.0.1`), injoignable depuis Internet. Le script vérifie que l'adresse publique
+répond ; sinon il retire la route, remet l'écoute sur `127.0.0.1` et affiche un diagnostic
+(`diagnostic-complet.sh`, lecture seule). Pour retirer la route à la main : supprimer `potes.yml`,
+ou `sudo docker rm -f potes-relais`.
+
+Dans les autres cas (Traefik sans Let's Encrypt, nginx, Apache…), le script ne touche à rien et
+affiche le même diagnostic.
+
 ## Sauvegarde
 
 **Le dossier `DATA_DIR` contient tout** : comptes, sorties, traces, photos. Le sauvegarder, c'est tout sauvegarder.
