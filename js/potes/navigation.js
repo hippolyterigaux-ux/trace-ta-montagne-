@@ -20,10 +20,21 @@ function empiler(el, apresFermeture) {
   return entree;
 }
 
+// La page repart en glissant, la feuille redescend ; l'élément quitte la page
+// juste après. Rien ne peut plus y être touché pendant ce court instant.
+const calme = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+function sortir(el) {
+  if (calme?.matches || el.dataset.partie) return el.remove();
+  el.classList.add(el.classList.contains('sheet') ? 'ferme' : 'p-sort');
+  el.inert = true;
+  el.setAttribute('aria-hidden', 'true');
+  setTimeout(() => el.remove(), 240);
+}
+
 function depiler() {
   const e = pile.pop();
   if (!e) return;
-  e.el.remove();
+  sortir(e.el);
   e.apresFermeture?.();
 }
 
@@ -125,6 +136,7 @@ export function ouvrirFeuille(titre, { haute = false } = {}) {
   el.addEventListener('click', (e) => {
     if (e.target === el) retour();
   });
+  tirette(el);
   const entree = empiler(el);
   return {
     el, corps,
@@ -132,6 +144,46 @@ export function ouvrirFeuille(titre, { haute = false } = {}) {
       return pile[pile.length - 1] === entree ? retour() : Promise.resolve();
     },
   };
+}
+
+// Tirer l'en-tête d'une feuille vers le bas la referme ; relâcher trop tôt la remet en place.
+function tirette(feuille) {
+  const corps = feuille.querySelector('.sheet-body');
+  const tete = feuille.querySelector('header');
+  let y0 = null;
+  let t0 = 0;
+  let dy = 0;
+  tete.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button, a, input, select')) return;
+    y0 = e.clientY;
+    t0 = e.timeStamp;
+    dy = 0;
+    corps.style.transition = 'none';
+    tete.setPointerCapture?.(e.pointerId);
+  });
+  tete.addEventListener('pointermove', (e) => {
+    if (y0 == null) return;
+    dy = Math.max(0, e.clientY - y0);
+    corps.style.transform = `translateY(${dy}px)`;
+  });
+  const lache = (e) => {
+    if (y0 == null) return;
+    const vitesse = dy / Math.max(1, e.timeStamp - t0);
+    y0 = null;
+    const ferme = e.type === 'pointerup' && (dy > 120 || (dy > 30 && vitesse > 0.6));
+    corps.style.transition = ferme ? 'transform .2s ease-in' : 'transform .3s cubic-bezier(.32, .72, 0, 1)';
+    corps.style.transform = ferme ? 'translateY(100%)' : '';
+    if (!ferme) return;
+    feuille.style.transition = 'background-color .2s';
+    feuille.style.backgroundColor = 'rgba(6, 4, 30, 0)';
+    feuille.style.pointerEvents = 'none';
+    setTimeout(() => {
+      feuille.dataset.partie = '1'; // déjà descendue : pas de seconde animation
+      if (pile[pile.length - 1]?.el === feuille) retour();
+    }, 200);
+  };
+  tete.addEventListener('pointerup', lache);
+  tete.addEventListener('pointercancel', lache);
 }
 
 /** Photo en grand : un appui la referme. */
