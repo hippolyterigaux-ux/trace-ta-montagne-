@@ -5,7 +5,7 @@
 <title>GPS Rando</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="description" content="Guidage GPS sur trace GPX pour le ski de randonnée, avec cartes hors-ligne.">
-<meta name="theme-color" content="#10151c">
+<meta name="theme-color" content="#1f1a54">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -52,8 +52,33 @@
   <!-- Aucune trace -->
   <div id="view-empty">
     <h1>GPS Rando</h1>
-    <p>Charge une trace GPX pour être guidé dessus.</p>
-    <button class="primary" data-action="load">Charger une trace GPX</button>
+    <p>Touche un itinéraire, un col ou un sommet sur la carte, ou charge ta propre trace.</p>
+    <div class="row">
+      <button class="secondary" data-action="search">Chercher</button>
+      <button class="primary" data-action="load">Charger un GPX</button>
+    </div>
+  </div>
+
+  <!-- Fiche d'un itinéraire ou d'un lieu touché sur la carte -->
+  <div id="view-browse" hidden>
+    <div class="browse-head">
+      <div>
+        <div class="kicker" id="br-kicker"></div>
+        <div class="browse-title" id="br-title"></div>
+      </div>
+      <button class="close" data-action="browse-close" aria-label="Fermer">×</button>
+    </div>
+    <div class="stats four" id="br-stats">
+      <div><b id="br-up">–</b><span>D+</span></div>
+      <div><b id="br-max">–</b><span>Altitude max</span></div>
+      <div><b id="br-ski">–</b><span>Cotation ski</span></div>
+      <div><b id="br-ori">–</b><span>Orientation</span></div>
+    </div>
+    <div class="row" id="br-actions">
+      <a class="secondary" id="br-topo" target="_blank" rel="noopener">Voir le topo</a>
+      <button class="primary" data-action="browse-choose">Choisir</button>
+    </div>
+    <div id="br-body"></div>
   </div>
 
   <!-- Trace chargée, guidage arrêté -->
@@ -101,6 +126,7 @@
 <div class="sheet" id="sheet-menu" hidden>
   <div class="sheet-body">
     <header><h2>Menu</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+    <button class="item" data-action="search">Chercher un itinéraire<small>Sommet, col ou itinéraire Camptocamp du Queyras</small></button>
     <button class="item" data-action="load">Charger une trace GPX<small>Depuis les fichiers du téléphone</small></button>
     <button class="item" data-action="reverse" data-needs-track>Inverser le sens de la trace<small>Pour la parcourir dans l'autre sens</small></button>
     <button class="item" data-action="offline" data-needs-track>Carte hors-ligne<small>Télécharger la carte autour de la trace</small></button>
@@ -109,6 +135,15 @@
     <button class="item" data-action="settings">Réglages<small>Alertes, voix, vitesses</small></button>
     <button class="item" data-action="unload" data-needs-track>Retirer la trace</button>
     <p class="note">Une application ne remplace ni la carte, ni l'altimètre, ni le jugement sur le terrain. Garde la batterie au chaud.</p>
+  </div>
+</div>
+
+<!-- Recherche -->
+<div class="sheet" id="sheet-search" hidden>
+  <div class="sheet-body tall">
+    <header><h2>Chercher</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+    <input type="search" id="search-input" class="text" placeholder="Ex. : Château Renard, col Agnel…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    <div id="search-results"></div>
   </div>
 </div>
 

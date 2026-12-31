@@ -7,6 +7,8 @@ Application web installable (PWA) de guidage GPS sur trace GPX, pensée pour le 
 - Fonds de carte IGN TOP 25, IGN Plan, OpenTopoMap, Swisstopo, et calques de pentes (IGN, Swisstopo).
 - Cartes téléchargeables autour de la trace pour une utilisation sans réseau.
 - Enregistrement du parcours réel, exportable en GPX.
+- Vue 3D : la carte est plaquée sur le relief.
+- Itinéraires de ski de randonnée du Queyras affichés sur la carte : on touche une ligne, un col ou un sommet pour ouvrir sa fiche (dénivelé, cotation, dernières sorties) et choisir l'itinéraire comme trace à suivre. Recherche par nom.
 
 ## Installation sur le téléphone
 
@@ -25,6 +27,10 @@ Application web installable (PWA) de guidage GPS sur trace GPX, pensée pour le 
 - L'écran doit rester allumé pendant le guidage : une application web ne reçoit pas le GPS en arrière-plan. Prévoir une batterie externe, gardée au chaud.
 - Les estimations de durée sont indicatives.
 - Une application ne remplace ni la carte, ni l'altimètre, ni le bulletin d'avalanche, ni le jugement sur le terrain.
+
+## Données des itinéraires
+
+Les itinéraires, cols, sommets et sorties viennent de [Camptocamp.org](https://www.camptocamp.org) et sont diffusés sous licence [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/deed.fr), comme le fichier `donnees/queyras.json` qui en est dérivé. Ce fichier est une photographie prise à une date donnée (indiquée dans l'application) : pour le mettre à jour ou ajouter un massif, lancer `python3 outils/camptocamp.py queyras` (Python 3 et Pillow). Le relief vient des « Terrain Tiles » de Mapzen hébergées par AWS.
 
 ## Technique
 

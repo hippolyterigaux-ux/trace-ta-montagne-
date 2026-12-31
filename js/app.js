@@ -3,8 +3,9 @@
 import { distance, bearing, angleDiff, cardinal, circleRing } from './geo.js';
 import { parseGpx, buildGpx } from './gpx.js';
 import { buildTrack, reversePoints, progress, estimateTime, geoidHeight, at } from './nav.js';
-import { BASEMAPS, OVERLAYS, RELIEF, offlinePlan, downloadTiles, cacheStats, clearTiles } from './maps.js';
+import { BASEMAPS, OVERLAYS, RELIEF, HILLSHADE, offlinePlan, downloadTiles, cacheStats, clearTiles } from './maps.js';
 import { store } from './store.js';
+import { loadMassif, massifGeojson, routesGeojson, search, frDate, conditionText, PLACE_TYPES } from './explore.js';
 import { speak, beep, vibrate, unlockAudio, setVoiceEnabled, sayDistance } from './voice.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,8 +14,10 @@ const maplibregl = window.maplibregl;
 // ---------------------------------------------------------------- Réglages
 
 const DEFAULTS = {
-  basemap: 'ign-scan25',
-  overlays: ['ign-pentes'],
+  v: 2, // version des réglages : sert à appliquer les nouveaux choix par défaut
+  basemap: 'ign-plan',
+  overlays: ['ign-pentes', 'ombrage'],
+  routes: true, // itinéraires Camptocamp affichés sur la carte
   threshold: 50, // m : écart à partir duquel on est « hors trace »
   voice: true,
   turns: true,
@@ -30,7 +33,14 @@ const DEFAULTS = {
 
 function loadSettings() {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('reglages') || '{}') };
+    const saved = JSON.parse(localStorage.getItem('reglages') || '{}');
+    if (saved.v !== DEFAULTS.v) {
+      // Réglages d'une version précédente : on adopte le nouveau rendu de carte.
+      delete saved.basemap;
+      delete saved.overlays;
+      saved.v = DEFAULTS.v;
+    }
+    return { ...DEFAULTS, ...saved };
   } catch {
     return { ...DEFAULTS };
   }
@@ -68,6 +78,7 @@ const state = {
   watchId: null,
   wakeLock: null,
   expanded: false,
+  browse: null, // fiche ouverte : { kind: 'route' | 'place' | 'list', ... }
 };
 
 // ------------------------------------------------------------------- Carte
@@ -82,6 +93,22 @@ function rasterStyle() {
       layout: { visibility: b.id === settings.basemap ? 'visible' : 'none' },
     });
   }
+  // Ombrage : une source d'altitudes distincte de celle de la vue 3D, comme
+  // le recommande la bibliothèque (les tuiles, elles, sont les mêmes).
+  style.sources.ombrage = {
+    type: 'raster-dem', tiles: [RELIEF.url], tileSize: 256, maxzoom: RELIEF.maxzoom,
+    encoding: 'terrarium', attribution: RELIEF.attribution,
+  };
+  style.layers.push({
+    id: HILLSHADE.id, type: 'hillshade', source: 'ombrage',
+    paint: {
+      'hillshade-exaggeration': 0.45,
+      'hillshade-shadow-color': '#2a2550',
+      'hillshade-highlight-color': '#ffffff',
+      'hillshade-accent-color': '#2a2550',
+    },
+    layout: { visibility: settings.overlays.includes(HILLSHADE.id) ? 'visible' : 'none' },
+  });
   for (const o of OVERLAYS) {
     style.sources[o.id] = { type: 'raster', tiles: [o.url], tileSize: 256, maxzoom: o.maxzoom, attribution: o.attribution };
     style.layers.push({
@@ -142,6 +169,24 @@ mapReady.then(() => {
   for (const id of ['acc', 'track', 'done', 'rec']) {
     map.addSource(id, { type: 'geojson', data: id === 'acc' ? emptyPoly : emptyLine });
   }
+  const empty = { type: 'FeatureCollection', features: [] };
+  for (const id of ['c2c-lignes', 'c2c-lieux', 'c2c-choix']) map.addSource(id, { type: 'geojson', data: empty });
+  const rond = { 'line-cap': 'round', 'line-join': 'round' };
+  map.addLayer({ id: 'c2c-bord', type: 'line', source: 'c2c-lignes', minzoom: 9, layout: rond, paint: { 'line-color': '#fff', 'line-width': 5, 'line-opacity': 0.9 } });
+  map.addLayer({ id: 'c2c-lignes', type: 'line', source: 'c2c-lignes', minzoom: 9, layout: rond, paint: { 'line-color': '#ff7a3d', 'line-width': 2.8 } });
+  // Bande large et invisible : rend les lignes faciles à toucher du doigt.
+  map.addLayer({ id: 'c2c-touche', type: 'line', source: 'c2c-lignes', minzoom: 9, paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 26 } });
+  map.addLayer({ id: 'c2c-choix-bord', type: 'line', source: 'c2c-choix', layout: rond, paint: { 'line-color': '#fff', 'line-width': 10 } });
+  map.addLayer({ id: 'c2c-choix', type: 'line', source: 'c2c-choix', layout: rond, paint: { 'line-color': '#1f1a54', 'line-width': 6 } });
+  map.addLayer({
+    id: 'c2c-lieux', type: 'circle', source: 'c2c-lieux', minzoom: 10.5,
+    paint: {
+      'circle-radius': ['match', ['get', 't'], 'summit', 7, 'pass', 7, 5],
+      'circle-color': ['match', ['get', 't'], 'summit', '#1f1a54', 'pass', '#ff7a3d', '#ffffff'],
+      'circle-stroke-color': ['match', ['get', 't'], 'summit', '#ffffff', 'pass', '#ffffff', '#1f1a54'],
+      'circle-stroke-width': 2.5,
+    },
+  });
   map.addLayer({ id: 'acc', type: 'fill', source: 'acc', paint: { 'fill-color': '#1e6eff', 'fill-opacity': 0.13 } });
   map.addLayer({
     id: 'rec', type: 'line', source: 'rec',
@@ -470,6 +515,8 @@ async function startNav() {
   state.lastStatus = Date.now();
   state.expanded = false;
   document.body.classList.add('navigating');
+  state.browse = null;
+  showExplore();
 
   // On reprend l'enregistrement s'il date de moins de 12 h, sinon on repart de zéro.
   const saved = await store.get('parcours');
@@ -497,6 +544,7 @@ function stopNav() {
   state.navigating = false;
   state.off = false;
   document.body.classList.remove('navigating');
+  showExplore();
   releaseWakeLock();
   window.speechSynthesis?.cancel();
   store.set('parcours', { start: state.recStart, points: state.rec });
@@ -721,8 +769,10 @@ const speeds = () => ({ up: settings.up, down: settings.down, flat: settings.fla
 
 function render() {
   const tr = state.track;
-  $('view-empty').hidden = !!tr;
-  $('view-ready').hidden = !tr || state.navigating;
+  const browsing = !!state.browse && !state.navigating;
+  $('view-browse').hidden = !browsing;
+  $('view-empty').hidden = !!tr || browsing;
+  $('view-ready').hidden = !tr || state.navigating || browsing;
   $('view-nav').hidden = !state.navigating;
   $('guide').hidden = !state.navigating;
   document.querySelectorAll('[data-needs-track]').forEach((b) => (b.disabled = !tr));
@@ -870,11 +920,11 @@ function drawProfile(canvas, s) {
     g.closePath();
   };
   path(tr.total);
-  g.fillStyle = '#2b5fb8';
+  g.fillStyle = '#ff7a3d';
   g.fill();
   if (s != null) {
     path(s);
-    g.fillStyle = '#5f6b79';
+    g.fillStyle = '#6a6499';
     g.fill();
     const x = xOf(s);
     g.strokeStyle = '#fff';
@@ -884,7 +934,7 @@ function drawProfile(canvas, s) {
     g.lineTo(x, h);
     g.stroke();
   }
-  g.fillStyle = '#f4f7fa';
+  g.fillStyle = '#fff7ec';
   g.font = '11px system-ui, sans-serif';
   g.textBaseline = 'top';
   g.textAlign = 'left';
@@ -935,7 +985,19 @@ function renderLayers() {
   }
   const ov = $('overlay-list');
   ov.innerHTML = '';
-  for (const o of OVERLAYS) {
+  if (massif) {
+    const btn = document.createElement('button');
+    btn.className = `item${settings.routes ? ' selected' : ''}`;
+    btn.innerHTML = `Itinéraires Camptocamp<small>${massif.massif} · ${massif.routes.size} itinéraires de ski de rando, cols et sommets</small>`;
+    btn.onclick = () => {
+      settings.routes = !settings.routes;
+      saveSettings();
+      showExplore();
+      renderLayers();
+    };
+    ov.appendChild(btn);
+  }
+  for (const o of [HILLSHADE, ...OVERLAYS]) {
     const on = settings.overlays.includes(o.id);
     const btn = document.createElement('button');
     btn.className = `item${on ? ' selected' : ''}`;
@@ -953,6 +1015,7 @@ function renderLayers() {
 // Hors-ligne
 let offAbort = null;
 function activeLayers() {
+  // Le relief sert à la vue 3D et à l'ombrage : il est toujours inclus.
   return [BASEMAPS.find((b) => b.id === settings.basemap), ...OVERLAYS.filter((o) => settings.overlays.includes(o.id)), RELIEF];
 }
 function offJobs() {
@@ -1112,9 +1175,226 @@ bindSetting('set-up', 'up');
 bindSetting('set-down', 'down');
 bindSetting('set-geoid', 'geoid', String);
 
+// ----------------------------------------------- Itinéraires sur la carte
+
+let massif = null;
+const C2C_LAYERS = ['c2c-bord', 'c2c-lignes', 'c2c-touche', 'c2c-lieux'];
+
+/** Affiche ou masque les itinéraires (masqués pendant le guidage). */
+function showExplore() {
+  const on = !!massif && settings.routes && !state.navigating;
+  mapReady.then(() => {
+    for (const id of C2C_LAYERS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+    if (!on) map.getSource('c2c-choix').setData({ type: 'FeatureCollection', features: [] });
+  });
+}
+
+function highlight(routes) {
+  setSource('c2c-choix', routesGeojson(routes));
+}
+
+function fitRoutes(routes) {
+  const b = new maplibregl.LngLatBounds();
+  for (const r of routes) for (const p of r.points) b.extend([p.lon, p.lat]);
+  if (b.isEmpty()) return;
+  setFollow('free');
+  // Le panneau vient de changer de hauteur : on attend qu'il soit mesurable.
+  requestAnimationFrame(() => {
+    const pad = mapPadding();
+    map.fitBounds(b, { padding: { top: pad.top + 60, bottom: pad.bottom + 40, left: 40, right: 76 }, maxZoom: 15, duration: 500 });
+  });
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function routeLine(r) {
+  const bits = [];
+  if (r.up) bits.push(`D+ ${r.up} m`);
+  if (r.ski) bits.push(`ski ${r.ski}`);
+  if (r.out?.[0]?.d) bits.push(`dernière sortie ${frDate(r.out[0].d)}`);
+  return bits.join(' · ');
+}
+
+function routeButton(r) {
+  const b = el('button', 'item');
+  b.append(r.n, el('small', null, routeLine(r)));
+  b.onclick = () => openRoute(r.id);
+  return b;
+}
+
+function openRoute(id, fit = true) {
+  const r = massif?.routes.get(id);
+  if (!r) return;
+  state.browse = { kind: 'route', route: r };
+  $('br-kicker').textContent = 'Itinéraire · ski de rando';
+  $('br-title').textContent = r.n;
+  const stats = $('br-stats');
+  stats.hidden = false;
+  $('br-up').textContent = r.up ? `${r.up} m` : '–';
+  $('br-max').textContent = r.max ? `${r.max} m` : '–';
+  $('br-ski').textContent = [r.ski, r.lab].filter(Boolean).join(' · ') || '–';
+  $('br-ori').textContent = r.ori?.length ? r.ori.join(' ') : '–';
+
+  const body = $('br-body');
+  body.innerHTML = '';
+  if (r.out?.length) {
+    body.append(el('h3', null, 'Dernières sorties'));
+    for (const o of r.out) {
+      const a = el('a', 'outing');
+      a.href = `https://www.camptocamp.org/outings/${o.id}`;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.append(el('b', null, frDate(o.d)), ` ${o.t}`);
+      const c = conditionText(o.c);
+      if (c) a.append(el('small', null, c));
+      body.append(a);
+    }
+  } else {
+    body.append(el('p', 'note', 'Aucune sortie récente connue pour cet itinéraire.'));
+  }
+  body.append(el('p', 'note', `${r.nout ? `${r.nout} sorties sur Camptocamp. ` : ''}Données du ${frDate(massif.date)}, © Camptocamp.org (CC BY-SA 3.0).`));
+
+  $('br-actions').hidden = false;
+  $('br-topo').href = `https://www.camptocamp.org/routes/${r.id}`;
+  highlight([r]);
+  render();
+  $('view-browse').scrollTop = 0;
+  if (fit) fitRoutes([r]);
+}
+
+function openPlace(id) {
+  const p = massif?.places.get(id);
+  if (!p) return;
+  const routes = p.r.map((rid) => massif.routes.get(rid)).filter(Boolean);
+  routes.sort((a, b) => (a.up || 0) - (b.up || 0));
+  state.browse = { kind: 'place', place: p };
+  $('br-kicker').textContent = `${PLACE_TYPES[p.t] || 'Lieu'}${p.e ? ` · ${p.e} m` : ''}`;
+  $('br-title').textContent = p.n;
+  $('br-stats').hidden = true;
+  $('br-actions').hidden = true;
+  const body = $('br-body');
+  body.innerHTML = '';
+  body.append(el('h3', null, routes.length > 1 ? `${routes.length} itinéraires passent ici` : 'Un itinéraire passe ici'));
+  for (const r of routes) body.append(routeButton(r));
+  body.append(el('p', 'note', `Données du ${frDate(massif.date)}, © Camptocamp.org (CC BY-SA 3.0).`));
+  highlight(routes);
+  render();
+  $('view-browse').scrollTop = 0;
+  fitRoutes(routes);
+}
+
+function openList(routes) {
+  state.browse = { kind: 'list' };
+  $('br-kicker').textContent = 'Plusieurs itinéraires passent ici';
+  $('br-title').textContent = 'Lequel veux-tu voir ?';
+  $('br-stats').hidden = true;
+  $('br-actions').hidden = true;
+  const body = $('br-body');
+  body.innerHTML = '';
+  for (const r of routes) body.append(routeButton(r));
+  highlight(routes);
+  render();
+  $('view-browse').scrollTop = 0;
+}
+
+function closeBrowse() {
+  state.browse = null;
+  highlight([]);
+  render();
+}
+
+/** L'itinéraire affiché devient la trace à suivre. */
+async function chooseRoute() {
+  const r = state.browse?.route;
+  if (!r) return;
+  const waypoints = r.wp
+    .map((id) => massif.places.get(id))
+    .filter((p) => p && p.t !== 'access')
+    .map((p) => ({ lat: p.lat, lon: p.lon, ele: p.e, name: p.n }));
+  state.browse = null;
+  highlight([]);
+  await setTrack({ name: r.n, points: r.points, waypoints, c2c: r.id });
+  toast('Itinéraire choisi. Pense à télécharger la carte hors-ligne.');
+}
+
+// Appui sur la carte : un lieu d'abord, sinon le ou les itinéraires sous le doigt.
+map.on('click', (e) => {
+  if (!massif || !settings.routes || state.navigating) return;
+  const { x, y } = e.point;
+  const box = [[x - 14, y - 14], [x + 14, y + 14]];
+  const places = map.queryRenderedFeatures(box, { layers: ['c2c-lieux'] });
+  if (places.length) {
+    openPlace(places[0].properties.id);
+    return;
+  }
+  const ids = [...new Set(map.queryRenderedFeatures(box, { layers: ['c2c-touche'] }).map((f) => f.properties.id))];
+  if (ids.length === 1) openRoute(ids[0]);
+  else if (ids.length > 1) openList(ids.map((id) => massif.routes.get(id)).filter(Boolean));
+  else if (state.browse) closeBrowse();
+});
+
+function renderSearch() {
+  const list = $('search-results');
+  list.innerHTML = '';
+  if (!massif) {
+    list.append(el('p', 'note', 'Les itinéraires ne sont pas disponibles.'));
+    return;
+  }
+  const q = $('search-input').value.trim();
+  if (q.length < 2) {
+    list.append(el('p', 'note', `Tape le nom d'un sommet, d'un col ou d'un itinéraire (${massif.massif}).`));
+    return;
+  }
+  const found = search(massif, q);
+  if (!found.length) {
+    list.append(el('p', 'note', 'Rien trouvé avec ce nom.'));
+    return;
+  }
+  for (const { kind, item } of found) {
+    const b = el('button', 'item');
+    if (kind === 'place') {
+      b.append(item.n, el('small', null, `${PLACE_TYPES[item.t] || 'Lieu'}${item.e ? ` · ${item.e} m` : ''} · ${item.r.length} itinéraire${item.r.length > 1 ? 's' : ''}`));
+      b.onclick = () => {
+        closeSheets();
+        openPlace(item.id);
+      };
+    } else {
+      b.append(item.n, el('small', null, routeLine(item)));
+      b.onclick = () => {
+        closeSheets();
+        openRoute(item.id);
+      };
+    }
+    list.append(b);
+  }
+}
+$('search-input').oninput = renderSearch;
+
+loadMassif('donnees/queyras.json').then((m) => {
+  massif = m;
+  if (!m) return;
+  const geo = massifGeojson(m);
+  setSource('c2c-lignes', geo.lines);
+  setSource('c2c-lieux', geo.points);
+  showExplore();
+});
+
 // ------------------------------------------------------------------ Actions
 
 const actions = {
+  'browse-close': () => closeBrowse(),
+  'browse-choose': () => chooseRoute(),
+  search: () => {
+    openSheet('sheet-search');
+    $('search-input').value = '';
+    renderSearch();
+    setTimeout(() => $('search-input').focus(), 50);
+  },
   load: () => $('file').click(),
   start: startNav,
   stop: stopNav,
@@ -1208,4 +1488,4 @@ if ('serviceWorker' in navigator) {
 }
 
 // Accès aux fonctions internes pour les tests automatiques.
-window.__app = { state, settings, setTrack, loadFile };
+window.__app = { state, settings, setTrack, loadFile, openRoute, openPlace, get massif() { return massif; } };

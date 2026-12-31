@@ -59,7 +59,7 @@ export const OVERLAYS = [
     hint: 'France · jaune 30°, orange 35°, rouge 40°, violet 45° et plus',
     url: `${IGN}&LAYER=GEOGRAPHICALGRIDSYSTEMS.SLOPES.MOUNTAIN&FORMAT=image/png${XYZ}`,
     maxzoom: 16,
-    opacity: 0.45,
+    opacity: 0.36,
     attribution: '© IGN',
   },
   {
@@ -68,10 +68,17 @@ export const OVERLAYS = [
     hint: 'Suisse · pentes de plus de 30°',
     url: 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.hangneigung-ueber_30/default/current/3857/{z}/{x}/{y}.png',
     maxzoom: 17,
-    opacity: 0.45,
+    opacity: 0.36,
     attribution: '© swisstopo',
   },
 ];
+
+/** Ombrage du relief, calculé à partir des altitudes : donne du volume à la carte. */
+export const HILLSHADE = {
+  id: 'ombrage',
+  name: 'Ombrage du relief',
+  hint: 'Donne du volume à la carte, partout dans le monde',
+};
 
 /** Relief (altitudes) utilisé pour la vue 3D. */
 export const RELIEF = {
@@ -140,11 +147,12 @@ export async function downloadTiles(jobs, onProgress, signal) {
       try {
         if (!(await cache.match(job.url))) {
           let res = null;
-          for (let attempt = 0; attempt < 3 && !res; attempt++) {
+          let absent = false; // le serveur n'a pas de tuile à cet endroit : ce n'est pas un échec
+          for (let attempt = 0; attempt < 3 && !res && !absent; attempt++) {
             try {
               const r = await fetch(job.url, { mode: 'cors', signal });
               if (r.ok) res = r;
-              else if (r.status === 404) break; // pas de tuile ici : inutile d'insister
+              else if (r.status === 404 || r.status === 204) absent = true;
               else await new Promise((ok) => setTimeout(ok, 800 * (attempt + 1)));
             } catch (e) {
               if (signal?.aborted) throw e;
@@ -152,7 +160,7 @@ export async function downloadTiles(jobs, onProgress, signal) {
             }
           }
           if (res) await cache.put(job.url, res);
-          else failed++;
+          else if (!absent) failed++;
         }
       } catch (e) {
         if (signal?.aborted) return;

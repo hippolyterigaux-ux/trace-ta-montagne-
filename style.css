@@ -1,10 +1,12 @@
 :root {
-  --bg: #10151c;
-  --bg2: #1b232e;
-  --line: #2e3a49;
-  --text: #f4f7fa;
-  --muted: #9fb0c3;
-  --accent: #3d8bff;
+  /* Couleurs du logo : bleu marine, orange, blanc cassé */
+  --bg: #1f1a54;
+  --bg2: #2c2670;
+  --line: #443d8f;
+  --text: #fff7ec;
+  --muted: #bbb6dc;
+  --accent: #ff7a3d;
+  --on-accent: #1f1a54;
   --ok: #17a05d;
   --warn: #ffb020;
   --alert: #e0282e;
@@ -93,12 +95,12 @@ body.navigating #fabs { top: calc(var(--sat) + 100px); }
 .fab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .fab svg .fill { fill: currentColor; }
 .fab.label { font-weight: 800; font-size: 17px; letter-spacing: .02em; }
-.fab.on { background: var(--accent); }
+.fab.on { background: var(--accent); color: var(--on-accent); }
 #btn-follow svg { display: none; }
 #btn-follow[data-mode="free"] .ico-locate,
 #btn-follow[data-mode="north"] .ico-north,
 #btn-follow[data-mode="heading"] .ico-heading { display: block; }
-#btn-follow[data-mode="north"], #btn-follow[data-mode="heading"] { background: var(--accent); }
+#btn-follow[data-mode="north"], #btn-follow[data-mode="heading"] { background: var(--accent); color: var(--on-accent); }
 
 /* --- Panneau du bas --- */
 #panel {
@@ -138,7 +140,7 @@ button.primary, button.secondary, button.danger {
   font-weight: 700;
   font-size: 17px;
 }
-button.primary { background: var(--accent); color: #fff; }
+button.primary { background: var(--accent); color: var(--on-accent); }
 button.secondary { background: var(--bg2); color: var(--text); border: 1px solid var(--line); }
 button.danger { background: var(--alert); color: #fff; }
 button:disabled { opacity: .45; }
@@ -166,7 +168,7 @@ button:disabled { opacity: .45; }
 .sheet h2 { margin: 0; font-size: 21px; }
 .sheet h3 { margin: 20px 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .sheet p { color: var(--muted); margin: 8px 0 12px; }
-.sheet .close { width: 48px; height: 48px; margin-right: -10px; background: none; font-size: 32px; line-height: 1; color: var(--muted); }
+.close { flex: none; width: 48px; height: 48px; margin-right: -10px; background: none; font-size: 32px; line-height: 1; color: var(--muted); }
 .sheet .primary, .sheet .secondary { width: 100%; }
 .sheet .row .primary, .sheet .row .secondary { width: auto; }
 
@@ -207,6 +209,34 @@ button:disabled { opacity: .45; }
 .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 .coords { font-size: 26px; font-weight: 700; color: var(--text) !important; font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; }
 .coords.small { font-size: 16px; font-weight: 400; margin-top: -6px; }
+
+/* --- Fiche itinéraire / lieu --- */
+#view-browse { max-height: 52vh; overflow-y: auto; overscroll-behavior: contain; margin: -4px 0 0; }
+.browse-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.kicker { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); }
+.browse-title { font-size: 20px; font-weight: 700; line-height: 1.2; }
+#view-browse .stats b { font-size: 17px; }
+#view-browse h3 { margin: 16px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+#view-browse .note { margin: 10px 0 0; }
+a.secondary {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 52px; padding: 0 12px; border-radius: 12px;
+  background: var(--bg2); color: var(--text); border: 1px solid var(--line);
+  font-weight: 700; font-size: 16px; text-decoration: none; text-align: center;
+}
+a.outing {
+  display: block; padding: 10px 12px; margin-bottom: 6px; border-radius: 10px;
+  background: var(--bg2); color: var(--text); text-decoration: none; font-size: 15px;
+}
+a.outing b { color: var(--accent); font-variant-numeric: tabular-nums; }
+a.outing small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.sheet-body.tall { height: 88%; }
+input.text {
+  display: block; width: 100%; min-height: 52px; padding: 0 14px; margin: 4px 0 14px;
+  background: var(--bg2); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+  font-size: 17px; -webkit-user-select: text; user-select: text;
+}
+input.text::placeholder { color: var(--muted); }
 
 /* --- Message temporaire --- */
 #toast {
@@ -253,11 +283,12 @@ button:disabled { opacity: .45; }
 
 .pin {
   padding: 3px 8px;
+  font-family: inherit;
   border-radius: 10px;
   font-size: 12px;
   font-weight: 700;
   color: #fff;
-  background: #10151c;
+  background: #1f1a54;
   border: 2px solid #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, .5);
   white-space: nowrap;
