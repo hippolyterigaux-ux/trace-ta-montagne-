@@ -1133,6 +1133,8 @@ function openSheet(id) {
   body.style.transform = body.style.transition = '';
   sheet.hidden = false;
   body.scrollTop = 0;
+  // Pour VoiceOver et le clavier : la lecture reprend dans la feuille, pas derrière.
+  body.focus?.({ preventScroll: true });
 }
 // La feuille redescend avant de disparaître ; `anime = false` la retire tout de suite.
 function hideSheet(sheet, anime = true) {

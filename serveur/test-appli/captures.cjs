@@ -6,7 +6,7 @@
 //   node serveur/test-appli/captures.cjs          (port 8792 ; images dans serveur/test-appli/captures/)
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium, launchOpts, TELEPHONE, TEMP, sleep, lancerServeur, api, traceSortie, chiffresTrace, ecrireGpx, fabriquerPhotos, verifier, bilan, surveiller, carteChargee, debordements } = require('./aide.cjs');
+const { chromium, launchOpts, TELEPHONE, TEMP, sleep, lancerServeur, api, traceSortie, chiffresTrace, ecrireGpx, fabriquerPhotos, verifier, bilan, surveiller, carteChargee, debordements, cibles } = require('./aide.cjs');
 
 const PORT = Number(process.env.PORT_ESSAI || 8792);
 // CAPTURES=dossier et MODE=dark permettent de refaire la série en mode sombre ailleurs.
@@ -102,6 +102,7 @@ const jour = (n) => { const d = new Date(Date.now() - n * 86400000); return `${d
 
     // ------------------------------------------------------------ Captures
     let numero = 0;
+    const petites = new Set(); // zones tactiles trop petites ou sans nom, tous écrans confondus
     const prendre = async (page, nom, { attente = 500, controle = true } = {}) => {
       await sleep(attente);
       const fichier = `${String(++numero).padStart(2, '0')}-${nom}.png`;
@@ -110,6 +111,7 @@ const jour = (n) => { const d = new Date(Date.now() - n * 86400000); return `${d
         const d = await debordements(page);
         verifier(d.length === 0, `${fichier} : rien ne dépasse en largeur`, d.join(' ; '));
       } else console.log(`      ${fichier}`);
+      for (const c of await cibles(page)) petites.add(c);
     };
     const onglet = (p, id) => p.click(`#onglets [data-onglet="${id}"]`);
     const haut = (p) => p.locator('.p-page').last();
@@ -370,6 +372,7 @@ const jour = (n) => { const d = new Date(Date.now() - n * 86400000); return `${d
     await prendre(e, 'encoche-carte-trace', { attente: 2500 });
     await E.ctx.close();
 
+    verifier(petites.size === 0, 'tout ce qui se touche fait au moins 44 points et porte un nom', [...petites].join(' ; '));
     verifier(erreurs.length === 0, 'aucune erreur de script pendant les captures', erreurs.slice(0, 4).join(' || '));
   } catch (err) {
     verifier(false, 'les captures sont allées jusqu\'au bout', (err.stack || err.message).split('\n').slice(0, 6).join(' | '));

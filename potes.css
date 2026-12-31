@@ -164,9 +164,10 @@ body.potes:not(.navigating) #panel { padding-bottom: calc(var(--sab) + 14px + va
 /* Sélecteurs à deux ou plusieurs choix */
 .p-bascule, .p-periodes { display: flex; gap: 0; margin: 0 0 14px; padding: 4px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--hair); }
 .p-bascule button, .p-periodes button { flex: 1; min-height: 44px; padding: 0 8px; border-radius: 10px; background: none; color: var(--muted); font-weight: 700; font-size: 15px; white-space: nowrap; }
-.p-bascule button.actif, .p-periodes button.actif { background: var(--accent); color: var(--on-accent); }
+/* Le choix retenu est une pastille en relief, comme les sélecteurs à segments du téléphone. */
+.p-bascule button.actif, .p-periodes button.actif { background: var(--segment); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, .14), 0 0 0 .5px rgba(0, 0, 0, .06); }
 /* Quatre périodes sur une ligne, même sur un petit écran : le libellé le plus long passe sur deux lignes. */
-.p-periodes button { flex: 1 1 auto; padding: 4px 6px; font-size: 14px; line-height: 1.15; white-space: normal; }
+.p-periodes button { flex: 1 1 auto; min-width: 44px; padding: 4px 6px; font-size: 14px; line-height: 1.15; white-space: normal; }
 
 /* --- Accueil : ma position --- */
 .p-position {

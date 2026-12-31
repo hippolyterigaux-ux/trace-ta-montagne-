@@ -136,9 +136,9 @@
 </div>
 
 <!-- Menu -->
-<div class="sheet" id="sheet-menu" hidden>
-  <div class="sheet-body">
-    <header><h2>Menu</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+<div class="sheet" id="sheet-menu" role="dialog" aria-modal="true" aria-labelledby="sheet-menu-titre" hidden>
+  <div tabindex="-1" class="sheet-body">
+    <header><h2 id="sheet-menu-titre">Menu</h2><button class="close" data-close aria-label="Fermer">×</button></header>
     <div class="groupe">
       <button class="item" id="item-install" data-action="install">Télécharger l'appli<small>Comment la mettre sur l'écran d'accueil du téléphone</small></button>
       <button class="item" data-action="search">Chercher un itinéraire<small>Sommet, col, itinéraire Camptocamp ou trace hivernale IGN du Queyras</small></button>
@@ -160,9 +160,9 @@
 </div>
 
 <!-- Installation -->
-<div class="sheet" id="sheet-install" hidden>
-  <div class="sheet-body">
-    <header><h2>Télécharger l'appli</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+<div class="sheet" id="sheet-install" role="dialog" aria-modal="true" aria-labelledby="sheet-install-titre" hidden>
+  <div tabindex="-1" class="sheet-body">
+    <header><h2 id="sheet-install-titre">Télécharger l'appli</h2><button class="close" data-close aria-label="Fermer">×</button></header>
     <div class="install-head">
       <img src="icons/icon-192.png" alt="" width="64" height="64">
       <p>L'appli s'ajoute à l'écran d'accueil avec son icône. Elle s'ouvre ensuite en plein écran et fonctionne sans réseau.</p>
@@ -189,18 +189,18 @@
 </div>
 
 <!-- Recherche -->
-<div class="sheet" id="sheet-search" hidden>
-  <div class="sheet-body tall">
-    <header><h2>Chercher</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+<div class="sheet" id="sheet-search" role="dialog" aria-modal="true" aria-labelledby="sheet-search-titre" hidden>
+  <div tabindex="-1" class="sheet-body tall">
+    <header><h2 id="sheet-search-titre">Chercher</h2><button class="close" data-close aria-label="Fermer">×</button></header>
     <input type="search" id="search-input" class="text" placeholder="Ex. : Château Renard, col Agnel…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
     <div id="search-results"></div>
   </div>
 </div>
 
 <!-- Fonds de carte -->
-<div class="sheet" id="sheet-layers" hidden>
-  <div class="sheet-body">
-    <header><h2>Fond de carte</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+<div class="sheet" id="sheet-layers" role="dialog" aria-modal="true" aria-labelledby="sheet-layers-titre" hidden>
+  <div tabindex="-1" class="sheet-body">
+    <header><h2 id="sheet-layers-titre">Fond de carte</h2><button class="close" data-close aria-label="Fermer">×</button></header>
     <div id="basemap-list"></div>
     <h3>Calques</h3>
     <div id="overlay-list"></div>
@@ -208,9 +208,9 @@
 </div>
 
 <!-- Hors-ligne -->
-<div class="sheet" id="sheet-offline" hidden>
-  <div class="sheet-body">
-    <header><h2>Carte hors-ligne</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+<div class="sheet" id="sheet-offline" role="dialog" aria-modal="true" aria-labelledby="sheet-offline-titre" hidden>
+  <div tabindex="-1" class="sheet-body">
+    <header><h2 id="sheet-offline-titre">Carte hors-ligne</h2><button class="close" data-close aria-label="Fermer">×</button></header>
     <p class="offline-check" id="off-ios" hidden>⚠ Tu es dans Safari. Sur iPhone, installe d'abord l'appli (menu, « Télécharger l'appli ») et télécharge les cartes depuis son icône : l'appli installée ne voit pas les cartes enregistrées dans Safari.</p>
     <p>Télécharge la carte autour de la trace pour l'avoir sans réseau. À faire en wifi avant de partir. Le fond de carte et les calques affichés sont ceux qui seront téléchargés, avec le relief pour la vue 3D.</p>
     <label class="field">Largeur de chaque côté de la trace
@@ -253,9 +253,9 @@
 </div>
 
 <!-- Position -->
-<div class="sheet" id="sheet-position" hidden>
-  <div class="sheet-body">
-    <header><h2>Ma position</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+<div class="sheet" id="sheet-position" role="dialog" aria-modal="true" aria-labelledby="sheet-position-titre" hidden>
+  <div tabindex="-1" class="sheet-body">
+    <header><h2 id="sheet-position-titre">Ma position</h2><button class="close" data-close aria-label="Fermer">×</button></header>
     <div id="pos-content">
       <p class="coords" id="pos-dd">–</p>
       <p class="coords small" id="pos-dms"></p>
@@ -272,9 +272,9 @@
 </div>
 
 <!-- Réglages -->
-<div class="sheet" id="sheet-settings" hidden>
-  <div class="sheet-body">
-    <header><h2>Réglages</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+<div class="sheet" id="sheet-settings" role="dialog" aria-modal="true" aria-labelledby="sheet-settings-titre" hidden>
+  <div tabindex="-1" class="sheet-body">
+    <header><h2 id="sheet-settings-titre">Réglages</h2><button class="close" data-close aria-label="Fermer">×</button></header>
     <label class="field">Alerte hors trace à partir de
       <select id="set-threshold">
         <option value="30">30 m</option>
@@ -284,8 +284,8 @@
         <option value="200">200 m</option>
       </select>
     </label>
-    <label class="check"><input type="checkbox" id="set-voice"> Annonces vocales</label>
-    <label class="check"><input type="checkbox" id="set-turns"> Annoncer les changements de direction</label>
+    <label class="check"><input type="checkbox" role="switch" id="set-voice"> Annonces vocales</label>
+    <label class="check"><input type="checkbox" role="switch" id="set-turns"> Annoncer les changements de direction</label>
     <label class="field">Point vocal régulier
       <select id="set-status">
         <option value="0">Jamais</option>
@@ -294,7 +294,7 @@
         <option value="60">Toutes les heures</option>
       </select>
     </label>
-    <label class="check"><input type="checkbox" id="set-preload"> Précharger la carte autour de moi</label>
+    <label class="check"><input type="checkbox" role="switch" id="set-preload"> Précharger la carte autour de moi</label>
     <p class="note">Garde une vue générale de tout le massif (environ 20 Mo, une seule fois) et rend le zoom plus fluide, surtout en 3D. Quelques Mo de plus quand tu explores une nouvelle zone.</p>
     <h3>Estimation de la durée</h3>
     <label class="field">Vitesse de montée
@@ -327,7 +327,7 @@
   </div>
 </div>
 
-<div id="toast" hidden></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
 <input type="file" id="file" hidden>
 
 <script src="vendor/maplibre-gl.js"></script>

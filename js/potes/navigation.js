@@ -127,8 +127,8 @@ export function ouvrirPage(titre, { classe = '', apresFermeture } = {}) {
  */
 export function ouvrirFeuille(titre, { haute = false } = {}) {
   const corps = h('div', { class: 'p-feuille-corps' });
-  const el = h('div', { class: 'sheet p-feuille' },
-    h('div', { class: `sheet-body${haute ? ' tall' : ''}` },
+  const el = h('div', { class: 'sheet p-feuille', role: 'dialog', 'aria-modal': 'true', 'aria-label': titre },
+    h('div', { class: `sheet-body${haute ? ' tall' : ''}`, tabindex: '-1' },
       h('header', null, h('h2', { text: titre }), h('button', { class: 'close', 'aria-label': 'Fermer', on: { click: () => retour() } }, '×')),
       corps,
     ),

@@ -266,4 +266,40 @@ function debordements(page) {
   });
 }
 
-module.exports = { chromium, launchOpts, TELEPHONE, RACINE, TEMP, sleep, lancerServeur, api, traceSortie, chiffresTrace, ecrireGpx, fabriquerPhotos, verifier, bilan, surveiller, carteChargee, debordements };
+/**
+ * Règles d'interface du téléphone : tout ce qui se touche fait au moins 44 points
+ * dans les deux sens et porte un nom lisible par VoiceOver. Retourne les écarts
+ * parmi les éléments réellement visibles au premier plan.
+ */
+function cibles(page) {
+  return page.evaluate(() => {
+    const out = [];
+    for (const e of document.querySelectorAll('button, a[href], input, select, textarea, [role="button"]')) {
+      if (e.closest('[hidden]') || e.closest('.maplibregl-ctrl') || e.type === 'file') continue;
+      if (e.matches('input[type=checkbox], input[type=radio]') && e.closest('label')) continue; // la ligne entière se touche
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+      const dessus = document.elementFromPoint(x, y);
+      if (!dessus || !(e === dessus || e.contains(dessus) || dessus.contains(e))) continue; // sous autre chose
+      const nom = (e.getAttribute('aria-label') || e.textContent || e.getAttribute('placeholder') || e.closest('label')?.textContent || e.title || '').trim();
+      const qui = `${e.tagName.toLowerCase()}.${e.className || e.id} « ${nom.slice(0, 24)} »`;
+      // Zone qui répond au doigt : l'élément, ou un pseudo-élément qui l'agrandit.
+      let l = r.width;
+      let h = r.height;
+      for (const ps of ['::before', '::after']) {
+        const cs = getComputedStyle(e, ps);
+        if (cs.content === 'none' || cs.position !== 'absolute') continue;
+        l = Math.max(l, parseFloat(cs.width) || 0);
+        h = Math.max(h, parseFloat(cs.height) || 0);
+      }
+      if (l < 43.5 || h < 43.5) out.push(`${qui} : ${Math.round(l)}×${Math.round(h)}`);
+      if (!nom) out.push(`${qui} : sans nom`);
+    }
+    return [...new Set(out)];
+  });
+}
+
+module.exports = { chromium, launchOpts, TELEPHONE, RACINE, TEMP, sleep, lancerServeur, api, traceSortie, chiffresTrace, ecrireGpx, fabriquerPhotos, verifier, bilan, surveiller, carteChargee, debordements, cibles };

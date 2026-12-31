@@ -15,6 +15,7 @@
   --alert-t: #c81e25;
   --tert: rgba(60, 60, 67, .3);
   --fait: #c7c7cc;
+  --segment: #ffffff; /* choix retenu dans un sélecteur à segments */
   --tete: #1c1c1e; /* bandeau du haut : toujours sombre, l'heure et la batterie s'y lisent en blanc */
   --ok: #17a05d;
   --warn: #ffb020;
@@ -47,6 +48,7 @@
     --hair: rgba(255, 255, 255, .1);
     --tert: rgba(235, 235, 245, .3);
     --fait: #636366;
+  --segment: #636366;
     --ombre: 0 6px 24px rgba(0, 0, 0, .4), 0 1px 3px rgba(0, 0, 0, .3);
   }
 }
@@ -64,6 +66,7 @@
   --hair: rgba(255, 255, 255, .1);
   --tert: rgba(235, 235, 245, .3);
   --fait: #636366;
+  --segment: #636366;
   --ombre: 0 6px 24px rgba(0, 0, 0, .4), 0 1px 3px rgba(0, 0, 0, .3);
   color: var(--text);
 }
@@ -83,6 +86,7 @@ html, body {
   overscroll-behavior: none;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
   touch-action: manipulation;
 }
 
@@ -191,7 +195,9 @@ body.navigating #fabs { transform: translateY(90px); }
 .stats.big { gap: 4px; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.22fr); }
 .stats.big { margin-bottom: 4px; }
 
-#nav-handle { display: block; width: 100%; background: none; padding: 0 0 10px; margin-top: -6px; }
+#nav-handle { position: relative; display: block; width: 100%; background: none; padding: 0 0 10px; margin-top: -6px; }
+/* La poignée est fine, mais la zone qui répond au doigt fait 44 points de haut. */
+#nav-handle::after { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 46px; }
 #nav-handle i { display: block; width: 36px; height: 5px; border-radius: 3px; background: var(--tert); margin: 0 auto; }
 #nav-more { animation: apparait .28s var(--glisse); }
 #nav-more { margin-top: 12px; }
@@ -238,6 +244,7 @@ button:disabled { opacity: .45; }
   animation: monte .36s var(--glisse);
   will-change: transform;
 }
+.sheet-body:focus { outline: none; }
 .sheet.ferme { animation: voile .22s ease-in reverse forwards; pointer-events: none; }
 .sheet.ferme .sheet-body { animation: descend .24s ease-in forwards; }
 @keyframes monte { from { transform: translateY(100%); } }
@@ -439,7 +446,7 @@ button.wide svg { width: 22px; height: 22px; fill: none; stroke: var(--accent-t)
   text-overflow: ellipsis;
   pointer-events: none;
 }
-.pin.start { background: var(--ok); }
+.pin.start { background: #0e7a44; }
 .pin.end { background: var(--alert); }
 .pin.warn {
   width: 22px;
@@ -470,3 +477,13 @@ button.wide svg { width: 22px; height: 22px; fill: none; stroke: var(--accent-t)
 /* Action qui retire quelque chose : en rouge, sans chevron */
 .item.retire { color: var(--alert-t); text-align: center; padding-right: 16px; }
 .item.retire::after { display: none; }
+
+/* « Augmenter le contraste » (réglage d'accessibilité du téléphone) : traits plus
+   marqués, textes secondaires plus foncés. */
+@media (prefers-contrast: more) {
+  :root { --hair: rgba(60, 60, 67, .45); --muted: #48484a; --tert: rgba(60, 60, 67, .6); --accent-t: #9a3408; }
+  button.secondary, a.secondary, .item, .field select, input.text { box-shadow: inset 0 0 0 1.5px var(--tert); }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root { --hair: rgba(255, 255, 255, .4); --muted: #d1d1d6; --tert: rgba(235, 235, 245, .6); --accent-t: #ffa477; }
+}
