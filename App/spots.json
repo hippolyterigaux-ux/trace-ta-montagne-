@@ -1,0 +1,1536 @@
+[
+ {
+  "id": "la-franqui",
+  "name": "La Franqui",
+  "area": "Leucate, Aude",
+  "country": "France",
+  "cc": "FR",
+  "lat": 42.936,
+  "lon": 3.037,
+  "dirs": [
+   "NW",
+   "N",
+   "SE"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   3,
+   4,
+   5,
+   6,
+   9,
+   10,
+   11
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Le spot du Mondial du Vent. La Tramontane souffle side-off et lisse le plan d'eau : idéal pour progresser et envoyer des sauts. Le marin (SE) amène du clapot et des vagues.",
+  "hazards": "Tramontane très rafaleuse et offshore au large : ne pas s'éloigner sans sécu. Kite surtoilé vite puni.",
+  "windguruId": 500998
+ },
+ {
+  "id": "gruissan-plage-des-chalets",
+  "name": "Gruissan, plage des Chalets",
+  "area": "Aude",
+  "country": "France",
+  "cc": "FR",
+  "lat": 43.095,
+  "lon": 3.112,
+  "dirs": [
+   "NW",
+   "N",
+   "SE"
+  ],
+  "water": "flat",
+  "level": 2,
+  "months": [
+   3,
+   4,
+   5,
+   6,
+   9,
+   10,
+   11
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Plage immense, Tramontane offshore qui donne un plan d'eau miroir au bord. Spot de vitesse et de freestyle (Défi Kite).",
+  "hazards": "Vent de terre : dérive vers le large en cas de pépin. Rafales fortes, prévoir une aile plus petite.",
+  "windguruId": 242
+ },
+ {
+  "id": "beauduc",
+  "name": "Beauduc",
+  "area": "Camargue",
+  "country": "France",
+  "cc": "FR",
+  "lat": 43.385,
+  "lon": 4.575,
+  "dirs": [
+   "NW",
+   "N",
+   "SE",
+   "S"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": false,
+  "desc": "Lagune sauvage au bout d'une piste. Eau plate et peu profonde sur des centaines de mètres, parfait par Mistral comme par vent de mer.",
+  "hazards": "Piste d'accès longue et défoncée, aucun secours à proximité. Très peu de fond : foil déconseillé.",
+  "windguruId": 230
+ },
+ {
+  "id": "lalmanarre",
+  "name": "L'Almanarre",
+  "area": "Hyères, Var",
+  "country": "France",
+  "cc": "FR",
+  "lat": 43.057,
+  "lon": 6.128,
+  "dirs": [
+   "W",
+   "NW",
+   "E"
+  ],
+  "water": "chop",
+  "level": 2,
+  "months": [
+   3,
+   4,
+   5,
+   6,
+   9,
+   10,
+   11
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Spot historique de la Méditerranée. Mistral side-on bien établi, clapot au large, zone plus plate près du bord. Très fréquenté en wing.",
+  "hazards": "Beaucoup de monde, zones kite et windsurf séparées à respecter. Mistral irrégulier près de la plage.",
+  "windguruId": 48627
+ },
+ {
+  "id": "wissant",
+  "name": "Wissant",
+  "area": "Côte d'Opale",
+  "country": "France",
+  "cc": "FR",
+  "lat": 50.888,
+  "lon": 1.658,
+  "dirs": [
+   "SW",
+   "W",
+   "NE",
+   "N"
+  ],
+  "water": "waves",
+  "level": 2,
+  "months": [
+   3,
+   4,
+   5,
+   9,
+   10,
+   11
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Grande baie entre les deux caps. Vagues propres par sud-ouest, grandes plages à marée basse.",
+  "hazards": "Fort marnage et courants entre les caps. Eau froide : combinaison intégrale presque toute l'année.",
+  "windguruId": 110
+ },
+ {
+  "id": "la-torche",
+  "name": "La Torche",
+  "area": "Finistère",
+  "country": "France",
+  "cc": "FR",
+  "lat": 47.838,
+  "lon": -4.353,
+  "dirs": [
+   "W",
+   "NW",
+   "SW",
+   "S"
+  ],
+  "water": "waves",
+  "level": 3,
+  "months": [
+   3,
+   4,
+   5,
+   9,
+   10,
+   11
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Le spot de vagues breton. Houle régulière de l'Atlantique, vent side à side-on, étape de coupe du monde.",
+  "hazards": "Courant le long de la pointe, shorebreak puissant. Réservé aux riders qui tiennent leur cap dans les vagues.",
+  "windguruId": 218
+ },
+ {
+  "id": "pont-mahé",
+  "name": "Pont-Mahé",
+  "area": "Loire-Atlantique",
+  "country": "France",
+  "cc": "FR",
+  "lat": 47.445,
+  "lon": -2.455,
+  "dirs": [
+   "W",
+   "NW",
+   "SW",
+   "N"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Baie abritée, eau plate et pied à marée haute. Le spot école de la côte atlantique.",
+  "hazards": "Ne marche qu'autour de la marée haute. Parcs à huîtres et pieux à marée descendante.",
+  "windguruId": 1066734
+ },
+ {
+  "id": "lacanau",
+  "name": "Lacanau",
+  "area": "Gironde",
+  "country": "France",
+  "cc": "FR",
+  "lat": 45.002,
+  "lon": -1.203,
+  "dirs": [
+   "NW",
+   "W",
+   "N"
+  ],
+  "water": "waves",
+  "level": 2,
+  "months": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Plage océane avec thermique de nord-ouest les après-midi d'été. Vagues et longues plages de sable.",
+  "hazards": "Baïnes et courants forts. Zones de baignade surveillées interdites en saison.",
+  "windguruId": 48561
+ },
+ {
+  "id": "piantarella",
+  "name": "Piantarella",
+  "area": "Bonifacio, Corse",
+  "country": "France",
+  "cc": "FR",
+  "lat": 41.374,
+  "lon": 9.222,
+  "dirs": [
+   "W",
+   "E",
+   "NE"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": false,
+  "desc": "Lagon turquoise face aux îles Lavezzi. Le vent accélère dans les Bouches de Bonifacio, eau plate et peu profonde.",
+  "hazards": "Peu de fond et rochers affleurants. Navigation réglementée en été, se renseigner sur place.",
+  "windguruId": 48676
+ },
+ {
+  "id": "lac-de-monteynard",
+  "name": "Lac de Monteynard",
+  "area": "Isère",
+  "country": "France",
+  "cc": "FR",
+  "lat": 44.893,
+  "lon": 5.693,
+  "dirs": [
+   "N",
+   "S"
+  ],
+  "water": "flat",
+  "level": 3,
+  "months": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Lac de montagne avec thermique de nord très régulier l'après-midi. Décor de falaises, excellent en wing foil.",
+  "hazards": "Mise à l'eau étroite, falaises sous le vent, pas de plage pour se poser. Kite réservé aux confirmés.",
+  "windguruId": 1223917
+ },
+ {
+  "id": "tarifa-los-lances",
+  "name": "Tarifa, Los Lances",
+  "area": "Andalousie",
+  "country": "Espagne",
+  "cc": "ES",
+  "lat": 36.03,
+  "lon": -5.632,
+  "dirs": [
+   "E",
+   "W",
+   "SW"
+  ],
+  "water": "chop",
+  "level": 2,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "La capitale européenne du vent. Levante (est) fort et rafaleux, Poniente (ouest) plus régulier et side-on. Plus de 300 jours ventés par an.",
+  "hazards": "Levante offshore et souvent à plus de 35 nœuds. Zones de baignade balisées en été, plage bondée.",
+  "windguruId": 43
+ },
+ {
+  "id": "valdevaqueros",
+  "name": "Valdevaqueros",
+  "area": "Tarifa, Andalousie",
+  "country": "Espagne",
+  "cc": "ES",
+  "lat": 36.068,
+  "lon": -5.684,
+  "dirs": [
+   "E",
+   "W",
+   "SW"
+  ],
+  "water": "chop",
+  "level": 2,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "La baie à l'ouest de Tarifa, sous la dune. Le Levante y est un peu plus side qu'à Los Lances, le Poniente rentre bien l'après-midi.",
+  "hazards": "Très dense en été, windsurfs et kites mélangés. Rafales sous la dune par Levante.",
+  "windguruId": 541946
+ },
+ {
+  "id": "sotavento",
+  "name": "Sotavento",
+  "area": "Fuerteventura, Canaries",
+  "country": "Espagne",
+  "cc": "ES",
+  "lat": 28.13,
+  "lon": -14.243,
+  "dirs": [
+   "NE",
+   "N",
+   "NW"
+  ],
+  "water": "flat",
+  "level": 2,
+  "months": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": false,
+  "desc": "Lagune géante qui se remplit à marée haute, vent accéléré par les montagnes. Site de la coupe du monde de freestyle en juillet.",
+  "hazards": "Vent offshore côté océan, très fort en été (30 nœuds et plus). La lagune disparaît à marée basse.",
+  "windguruId": 559365
+ },
+ {
+  "id": "flag-beach",
+  "name": "Flag Beach",
+  "area": "Corralejo, Fuerteventura",
+  "country": "Espagne",
+  "cc": "ES",
+  "lat": 28.716,
+  "lon": -13.842,
+  "dirs": [
+   "N",
+   "NE",
+   "NW"
+  ],
+  "water": "mixed",
+  "level": 2,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Plage des dunes de Corralejo, alizé side-on. Clapot et petites vagues, vue sur Lobos et Lanzarote.",
+  "hazards": "Platier rocheux à marée basse. Courant vers le sud.",
+  "windguruId": 49341
+ },
+ {
+  "id": "famara",
+  "name": "Famara",
+  "area": "Lanzarote, Canaries",
+  "country": "Espagne",
+  "cc": "ES",
+  "lat": 29.117,
+  "lon": -13.56,
+  "dirs": [
+   "N",
+   "NE",
+   "NW"
+  ],
+  "water": "waves",
+  "level": 3,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Longue plage sous la falaise du Risco. Vagues toute l'année, alizé side à side-on.",
+  "hazards": "Shorebreak et courants puissants. Vent perturbé près de la falaise.",
+  "windguruId": 1364972
+ },
+ {
+  "id": "el-trabucador",
+  "name": "El Trabucador",
+  "area": "Delta de l'Èbre, Catalogne",
+  "country": "Espagne",
+  "cc": "ES",
+  "lat": 40.632,
+  "lon": 0.745,
+  "dirs": [
+   "SE",
+   "S",
+   "NW",
+   "E"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": false,
+  "desc": "Langue de sable entre mer et baie : eau plate et pied sur des kilomètres côté baie. Thermique de sud-est l'après-midi.",
+  "hazards": "Très peu de fond côté baie. Le Mestral (NW) descend de la vallée de l'Èbre par rafales violentes.",
+  "windguruId": 48871
+ },
+ {
+  "id": "sant-pere-pescador",
+  "name": "Sant Pere Pescador",
+  "area": "Golfe de Roses, Catalogne",
+  "country": "Espagne",
+  "cc": "ES",
+  "lat": 42.182,
+  "lon": 3.11,
+  "dirs": [
+   "SE",
+   "S",
+   "N",
+   "E"
+  ],
+  "water": "chop",
+  "level": 1,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Grande plage du golfe de Roses, thermique de sud-est réglé comme une horloge en été. Tramontane forte hors saison.",
+  "hazards": "Tramontane side-off et très forte. Zones kite et windsurf balisées en été.",
+  "windguruId": 48901
+ },
+ {
+  "id": "praia-do-guincho",
+  "name": "Praia do Guincho",
+  "area": "Cascais",
+  "country": "Portugal",
+  "cc": "PT",
+  "lat": 38.732,
+  "lon": -9.473,
+  "dirs": [
+   "N",
+   "NW"
+  ],
+  "water": "waves",
+  "level": 3,
+  "months": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "La Nortada accélère au pied de la Serra de Sintra : vent fort et vagues puissantes. Un spot mythique pour le wave et le big air.",
+  "hazards": "Shorebreak violent, courants, rochers des deux côtés. Experts uniquement.",
+  "windguruId": 31
+ },
+ {
+  "id": "lagoa-de-óbidos",
+  "name": "Lagoa de Óbidos",
+  "area": "Foz do Arelho",
+  "country": "Portugal",
+  "cc": "PT",
+  "lat": 39.425,
+  "lon": -9.215,
+  "dirs": [
+   "N",
+   "NW",
+   "W"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Grande lagune abritée de la houle, eau plate et bancs de sable. La Nortada y rentre proprement en été.",
+  "hazards": "Courant fort dans le chenal à l'embouchure. Bancs de sable changeants.",
+  "windguruId": 177
+ },
+ {
+  "id": "cabedelo",
+  "name": "Cabedelo",
+  "area": "Viana do Castelo",
+  "country": "Portugal",
+  "cc": "PT",
+  "lat": 41.68,
+  "lon": -8.835,
+  "dirs": [
+   "N",
+   "NW"
+  ],
+  "water": "mixed",
+  "level": 2,
+  "months": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Le spot du nord du Portugal. Nortada thermique très régulière l'après-midi, plat près de la digue et vagues plus au sud.",
+  "hazards": "Eau froide même en été. Digue sous le vent du chenal.",
+  "windguruId": 103
+ },
+ {
+  "id": "lo-stagnone",
+  "name": "Lo Stagnone",
+  "area": "Marsala, Sicile",
+  "country": "Italie",
+  "cc": "IT",
+  "lat": 37.87,
+  "lon": 12.462,
+  "dirs": [
+   "N",
+   "NW",
+   "S",
+   "SE"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": false,
+  "desc": "Immense lagune fermée, de l'eau jusqu'à la taille partout. L'un des meilleurs spots au monde pour apprendre et pour le freestyle.",
+  "hazards": "Très peu de fond : chutes à plat douloureuses, foil impossible sur la majeure partie.",
+  "windguruId": 542133
+ },
+ {
+  "id": "porto-pollo",
+  "name": "Porto Pollo",
+  "area": "Sardaigne",
+  "country": "Italie",
+  "cc": "IT",
+  "lat": 41.19,
+  "lon": 9.322,
+  "dirs": [
+   "W",
+   "NW",
+   "E"
+  ],
+  "water": "chop",
+  "level": 2,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Isthme avec deux baies face à la Corse. L'effet venturi des Bouches de Bonifacio renforce le Mistral.",
+  "hazards": "Baie kite étroite et chargée en été. Vent rafaleux près du bord.",
+  "windguruId": 49162
+ },
+ {
+  "id": "punta-trettu",
+  "name": "Punta Trettu",
+  "area": "Sud Sardaigne",
+  "country": "Italie",
+  "cc": "IT",
+  "lat": 39.112,
+  "lon": 8.44,
+  "dirs": [
+   "NW",
+   "W",
+   "SE"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": false,
+  "desc": "Lagune ultra plate et peu profonde face à l'île de Sant'Antioco. Le Maestrale y est laminaire.",
+  "hazards": "Fond très faible, herbiers. Mise à l'eau étroite, réguler le nombre d'ailes en l'air.",
+  "windguruId": 436366
+ },
+ {
+  "id": "campione-del-garda",
+  "name": "Campione del Garda",
+  "area": "Lac de Garde",
+  "country": "Italie",
+  "cc": "IT",
+  "lat": 45.757,
+  "lon": 10.749,
+  "dirs": [
+   "N",
+   "S"
+  ],
+  "water": "chop",
+  "level": 3,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Le Pelèr (nord) souffle fort le matin, l'Ora (sud) prend le relais l'après-midi. Décor de falaises, haut lieu du wing foil.",
+  "hazards": "Plage minuscule, décollage délicat, falaises. Kite réservé aux riders autonomes.",
+  "windguruId": 49187
+ },
+ {
+  "id": "lac-de-silvaplana",
+  "name": "Lac de Silvaplana",
+  "area": "Engadine",
+  "country": "Suisse",
+  "cc": "CH",
+  "lat": 46.452,
+  "lon": 9.793,
+  "dirs": [
+   "SW",
+   "W"
+  ],
+  "water": "chop",
+  "level": 2,
+  "months": [
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "À 1 800 m d'altitude, le vent de la Maloja se lève chaque après-midi d'été par beau temps. Berceau du kite en Suisse.",
+  "hazards": "Eau à 12 °C, air moins dense (prendre une aile plus grande). Zone de décollage réglementée.",
+  "windguruId": 1584
+ },
+ {
+  "id": "pounda",
+  "name": "Pounda",
+  "area": "Paros, Cyclades",
+  "country": "Grèce",
+  "cc": "GR",
+  "lat": 37.04,
+  "lon": 25.103,
+  "dirs": [
+   "N",
+   "NW",
+   "NE"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Chenal entre Paros et Antiparos : le Meltem y accélère et l'eau reste plate. Étape historique du tour mondial.",
+  "hazards": "Ferries dans le chenal. Meltem souvent au-dessus de 30 nœuds en juillet-août.",
+  "windguruId": 49230
+ },
+ {
+  "id": "mikri-vigla",
+  "name": "Mikri Vigla",
+  "area": "Naxos, Cyclades",
+  "country": "Grèce",
+  "cc": "GR",
+  "lat": 37.022,
+  "lon": 25.368,
+  "dirs": [
+   "N",
+   "NW",
+   "NE"
+  ],
+  "water": "chop",
+  "level": 2,
+  "months": [
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Le Meltem souffle side-on presque tous les jours d'été. Zone plate derrière le récif, clapot au large.",
+  "hazards": "Récif affleurant sous le vent de la baie. Rafales fortes.",
+  "windguruId": 1089252
+ },
+ {
+  "id": "prasonisi",
+  "name": "Prasonisi",
+  "area": "Rhodes",
+  "country": "Grèce",
+  "cc": "GR",
+  "lat": 35.888,
+  "lon": 27.762,
+  "dirs": [
+   "NW",
+   "W",
+   "N"
+  ],
+  "water": "mixed",
+  "level": 2,
+  "months": [
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Un isthme de sable sépare deux mers : plat d'un côté, vagues de l'autre. Meltem accéléré par la pointe.",
+  "hazards": "Vent offshore côté plat, sécurité bateau conseillée.",
+  "windguruId": 1294026
+ },
+ {
+  "id": "brouwersdam",
+  "name": "Brouwersdam",
+  "area": "Zélande",
+  "country": "Pays-Bas",
+  "cc": "NL",
+  "lat": 51.76,
+  "lon": 3.853,
+  "dirs": [
+   "SW",
+   "W",
+   "NW",
+   "N"
+  ],
+  "water": "mixed",
+  "level": 2,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "La digue la plus ridée d'Europe du Nord : mer du Nord et vagues d'un côté, lac de Grevelingen tout plat de l'autre.",
+  "hazards": "Courants de marée côté mer. Beaucoup de monde le week-end.",
+  "windguruId": 586879
+ },
+ {
+  "id": "workum",
+  "name": "Workum",
+  "area": "Frise, IJsselmeer",
+  "country": "Pays-Bas",
+  "cc": "NL",
+  "lat": 52.968,
+  "lon": 5.412,
+  "dirs": [
+   "SW",
+   "W",
+   "NW",
+   "S"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Bord de l'IJsselmeer, eau douce et peu profonde très loin du bord. Parfait pour apprendre et pour le freestyle.",
+  "hazards": "Clapot court quand le vent monte. Zone kite balisée.",
+  "windguruId": 48267
+ },
+ {
+  "id": "sankt-peter-ording",
+  "name": "Sankt Peter-Ording",
+  "area": "Schleswig-Holstein",
+  "country": "Allemagne",
+  "cc": "DE",
+  "lat": 54.305,
+  "lon": 8.597,
+  "dirs": [
+   "W",
+   "SW",
+   "NW",
+   "N"
+  ],
+  "water": "mixed",
+  "level": 2,
+  "months": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Plage de 12 km de long et 2 km de large. Mer du Nord, bancs de sable et lagunes plates à marée basse.",
+  "hazards": "Marnage important, courants. Zones kite strictement délimitées.",
+  "windguruId": 233
+ },
+ {
+  "id": "klitmøller",
+  "name": "Klitmøller",
+  "area": "Cold Hawaii, Jutland",
+  "country": "Danemark",
+  "cc": "DK",
+  "lat": 57.042,
+  "lon": 8.478,
+  "dirs": [
+   "W",
+   "SW",
+   "NW"
+  ],
+  "water": "waves",
+  "level": 3,
+  "months": [
+   4,
+   5,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Le Cold Hawaii : les meilleures vagues de la mer du Nord, vent side-on fréquent au passage des dépressions.",
+  "hazards": "Récif de silex, courant, eau froide. Spot de vagues exigeant.",
+  "windguruId": 11
+ },
+ {
+  "id": "lagune-de-dakhla",
+  "name": "Lagune de Dakhla",
+  "area": "Sahara occidental",
+  "country": "Maroc",
+  "cc": "MA",
+  "lat": 23.905,
+  "lon": -15.79,
+  "dirs": [
+   "N",
+   "NE",
+   "NW"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "45 km de lagune, alizé de nord quasi quotidien. Eau plate au bord, speed spot à marée basse, vagues côté océan.",
+  "hazards": "Vent side-off par endroits, grands espaces : naviguer à plusieurs. Bancs de sable à marée basse.",
+  "windguruId": 501310
+ },
+ {
+  "id": "essaouira",
+  "name": "Essaouira",
+  "area": "Côte atlantique",
+  "country": "Maroc",
+  "cc": "MA",
+  "lat": 31.498,
+  "lon": -9.768,
+  "dirs": [
+   "N",
+   "NE",
+   "NW"
+  ],
+  "water": "chop",
+  "level": 2,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "La cité des alizés. Baie protégée par l'île de Mogador, vent fort de nord tout l'été.",
+  "hazards": "Vent très rafaleux près des remparts. Clapot haché, eau fraîche.",
+  "windguruId": 26
+ },
+ {
+  "id": "el-gouna",
+  "name": "El Gouna",
+  "area": "Mer Rouge",
+  "country": "Égypte",
+  "cc": "EG",
+  "lat": 27.405,
+  "lon": 33.683,
+  "dirs": [
+   "N",
+   "NW"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Lagons turquoise et vent de nord régulier. Eau chaude et plate, parfait pour progresser en saut.",
+  "hazards": "Récif coralien à marée basse : chaussons conseillés. Zones réservées aux centres.",
+  "windguruId": 1250511
+ },
+ {
+  "id": "lagune-de-dahab",
+  "name": "Lagune de Dahab",
+  "area": "Sinaï",
+  "country": "Égypte",
+  "cc": "EG",
+  "lat": 28.478,
+  "lon": 34.497,
+  "dirs": [
+   "N",
+   "NE"
+  ],
+  "water": "flat",
+  "level": 2,
+  "months": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Le vent est canalisé par le golfe d'Aqaba. Lagune plate derrière le banc de sable, speed spot et vagues au large.",
+  "hazards": "Espace kite réduit dans la lagune. Récif corallien sous le vent.",
+  "windguruId": 12
+ },
+ {
+  "id": "kite-beach-santa-maria",
+  "name": "Kite Beach, Santa Maria",
+  "area": "Île de Sal",
+  "country": "Cap-Vert",
+  "cc": "CV",
+  "lat": 16.622,
+  "lon": -22.893,
+  "dirs": [
+   "NE",
+   "E",
+   "N"
+  ],
+  "water": "mixed",
+  "level": 2,
+  "months": [
+   11,
+   12,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Alizé de nord-est tout l'hiver. Clapot et petites vagues à Kite Beach, vague de classe mondiale à Ponta Preta.",
+  "hazards": "Vent side-off par endroits, shorebreak. Rochers à l'extrémité sud.",
+  "windguruId": 206841
+ },
+ {
+  "id": "blouberg-kite-beach",
+  "name": "Blouberg, Kite Beach",
+  "area": "Le Cap",
+  "country": "Afrique du Sud",
+  "cc": "ZA",
+  "lat": -33.823,
+  "lon": 18.474,
+  "dirs": [
+   "SE",
+   "S"
+  ],
+  "water": "waves",
+  "level": 3,
+  "months": [
+   11,
+   12,
+   1,
+   2,
+   3
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "La capitale mondiale du big air, théâtre du King of the Air. Le Cape Doctor souffle à 25-40 nœuds avec des kickers parfaits.",
+  "hazards": "Vent très fort, eau à 13 °C, shorebreak. Les sauts à plus de 20 m se paient cher à la réception.",
+  "windguruId": 206959
+ },
+ {
+  "id": "langebaan",
+  "name": "Langebaan",
+  "area": "Côte ouest",
+  "country": "Afrique du Sud",
+  "cc": "ZA",
+  "lat": -33.09,
+  "lon": 18.033,
+  "dirs": [
+   "S",
+   "SE",
+   "SW"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   11,
+   12,
+   1,
+   2,
+   3
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Lagon protégé à 1 h 30 du Cap. Eau plate, plus chaude que l'océan, vent de sud régulier l'après-midi.",
+  "hazards": "Courant de marée dans le chenal. Zones protégées du parc national.",
+  "windguruId": 21691
+ },
+ {
+  "id": "paje",
+  "name": "Paje",
+  "area": "Zanzibar",
+  "country": "Tanzanie",
+  "cc": "TZ",
+  "lat": -6.27,
+  "lon": 39.54,
+  "dirs": [
+   "NE",
+   "E",
+   "SE",
+   "S"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   12,
+   1,
+   2,
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Lagon protégé par la barrière de corail. Kaskazi (NE) de décembre à mars, Kusi (SE) de juin à septembre.",
+  "hazards": "Oursins et coraux à marée basse. Cultures d'algues sur pieux dans le lagon.",
+  "windguruId": 939368
+ },
+ {
+  "id": "le-morne",
+  "name": "Le Morne",
+  "area": "Sud-ouest",
+  "country": "Maurice",
+  "cc": "MU",
+  "lat": -20.47,
+  "lon": 57.312,
+  "dirs": [
+   "SE",
+   "E",
+   "S"
+  ],
+  "water": "mixed",
+  "level": 2,
+  "months": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Lagon plat au pied de la montagne et, sur la barrière, la gauche de One Eye. Alizé de sud-est tout l'hiver austral.",
+  "hazards": "Courant sortant fort dans la passe. One Eye : récif à fleur d'eau, experts seulement.",
+  "windguruId": 118
+ },
+ {
+  "id": "cumbuco",
+  "name": "Cumbuco",
+  "area": "Ceará",
+  "country": "Brésil",
+  "cc": "BR",
+  "lat": -3.625,
+  "lon": -38.73,
+  "dirs": [
+   "E",
+   "SE",
+   "NE"
+  ],
+  "water": "mixed",
+  "level": 1,
+  "months": [
+   7,
+   8,
+   9,
+   10,
+   11,
+   12
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Le camp de base du kite au Brésil. Alizé garanti de juillet à décembre, lagunes plates de Cauípe et Tabuba à côté.",
+  "hazards": "Shorebreak à marée haute. Barques de pêcheurs (jangadas) sur la plage.",
+  "windguruId": 68535
+ },
+ {
+  "id": "praia-do-preá",
+  "name": "Praia do Preá",
+  "area": "Jericoacoara, Ceará",
+  "country": "Brésil",
+  "cc": "BR",
+  "lat": -2.812,
+  "lon": -40.415,
+  "dirs": [
+   "E",
+   "SE",
+   "NE"
+  ],
+  "water": "chop",
+  "level": 2,
+  "months": [
+   7,
+   8,
+   9,
+   10,
+   11,
+   12
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Le vent le plus fort du Ceará : 25 à 35 nœuds tous les jours en saison. Départ classique des downwinds.",
+  "hazards": "Vent fort et constant, clapot serré. Pêcheurs et filets près du bord.",
+  "windguruId": 181966
+ },
+ {
+  "id": "cabarete",
+  "name": "Cabarete",
+  "area": "Côte nord",
+  "country": "République dominicaine",
+  "cc": "DO",
+  "lat": 19.757,
+  "lon": -70.415,
+  "dirs": [
+   "E",
+   "NE"
+  ],
+  "water": "mixed",
+  "level": 2,
+  "months": [
+   1,
+   2,
+   3,
+   6,
+   7,
+   8
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Thermique d'est qui se lève en fin de matinée. Plat à l'intérieur du récif, vagues sur le récif.",
+  "hazards": "Récif à 500 m du bord. Kite Beach très chargée l'après-midi.",
+  "windguruId": 1270627
+ },
+ {
+  "id": "atlantis-beach",
+  "name": "Atlantis Beach",
+  "area": "Bonaire",
+  "country": "Caraïbes néerlandaises",
+  "cc": "BQ",
+  "lat": 12.08,
+  "lon": -68.283,
+  "dirs": [
+   "E",
+   "NE",
+   "SE"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Alizé d'est offshore et régulier, eau plate et transparente. Sécurité bateau assurée par les écoles.",
+  "hazards": "Vent offshore : sécu bateau indispensable. Fond corallien près du bord.",
+  "windguruId": 209061
+ },
+ {
+  "id": "hood-river",
+  "name": "Hood River",
+  "area": "Columbia River Gorge, Oregon",
+  "country": "États-Unis",
+  "cc": "US",
+  "lat": 45.718,
+  "lon": -121.52,
+  "dirs": [
+   "W",
+   "SW"
+  ],
+  "water": "chop",
+  "level": 2,
+  "months": [
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "La gorge de la Columbia canalise un thermique d'ouest puissant face au courant du fleuve. La Mecque américaine du wing foil.",
+  "hazards": "Courant fort, barges commerciales, eau froide. Vent rafaleux près du banc de sable.",
+  "windguruId": 95
+ },
+ {
+  "id": "cape-hatteras",
+  "name": "Cape Hatteras",
+  "area": "Outer Banks, Caroline du Nord",
+  "country": "États-Unis",
+  "cc": "US",
+  "lat": 35.31,
+  "lon": -75.52,
+  "dirs": [
+   "SW",
+   "NE",
+   "S",
+   "N"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   4,
+   5,
+   6,
+   9,
+   10,
+   11
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Le Pamlico Sound : des kilomètres d'eau plate où l'on a pied. Vagues côté océan pour les jours de houle.",
+  "hazards": "Tempêtes soudaines en été. Fonds très faibles par endroits.",
+  "windguruId": 62
+ },
+ {
+  "id": "kanaha-kite-beach",
+  "name": "Kanaha, Kite Beach",
+  "area": "Maui, Hawaï",
+  "country": "États-Unis",
+  "cc": "US",
+  "lat": 20.9,
+  "lon": -156.45,
+  "dirs": [
+   "NE",
+   "E"
+  ],
+  "water": "mixed",
+  "level": 2,
+  "months": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Alizés renforcés par le venturi entre les volcans. Le berceau du wing foil et du kite moderne.",
+  "hazards": "Récif extérieur, zones et horaires réglementés (pas de kite avant 11 h).",
+  "windguruId": 208805
+ },
+ {
+  "id": "la-ventana",
+  "name": "La Ventana",
+  "area": "Basse-Californie du Sud",
+  "country": "Mexique",
+  "cc": "MX",
+  "lat": 24.05,
+  "lon": -109.99,
+  "dirs": [
+   "N",
+   "NE"
+  ],
+  "water": "chop",
+  "level": 1,
+  "months": [
+   11,
+   12,
+   1,
+   2,
+   3
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "El Norte souffle tout l'hiver, renforcé par le thermique du désert. Grande baie en arc qui ramène toujours au bord.",
+  "hazards": "Clapot formé l'après-midi. Raies dans le sable : traîner les pieds.",
+  "windguruId": 206922
+ },
+ {
+  "id": "mũi-né",
+  "name": "Mũi Né",
+  "area": "Bình Thuận",
+  "country": "Vietnam",
+  "cc": "VN",
+  "lat": 10.948,
+  "lon": 108.27,
+  "dirs": [
+   "NE",
+   "E"
+  ],
+  "water": "chop",
+  "level": 2,
+  "months": [
+   11,
+   12,
+   1,
+   2,
+   3
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Mousson de nord-est de novembre à mars, plus de 20 nœuds presque chaque après-midi.",
+  "hazards": "Shorebreak marqué et clapot. Plage étroite à marée haute.",
+  "windguruId": 206923
+ },
+ {
+  "id": "lagon-de-kalpitiya",
+  "name": "Lagon de Kalpitiya",
+  "area": "Nord-ouest",
+  "country": "Sri Lanka",
+  "cc": "LK",
+  "lat": 8.23,
+  "lon": 79.76,
+  "dirs": [
+   "SW",
+   "W",
+   "NE"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   12,
+   1,
+   2
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Lagon plat séparé de l'océan par une langue de sable. Mousson de sud-ouest de mai à octobre, 18 à 25 nœuds.",
+  "hazards": "Peu de fond à marée basse. Services médicaux éloignés.",
+  "windguruId": 115722
+ },
+ {
+  "id": "bulabog-beach",
+  "name": "Bulabog Beach",
+  "area": "Boracay",
+  "country": "Philippines",
+  "cc": "PH",
+  "lat": 11.962,
+  "lon": 121.933,
+  "dirs": [
+   "NE",
+   "E"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   11,
+   12,
+   1,
+   2,
+   3
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Lagon protégé par le récif, mousson Amihan de novembre à mars. Eau chaude et plate.",
+  "hazards": "Lagon étroit et très fréquenté. Oursins à marée basse.",
+  "windguruId": 1281054
+ },
+ {
+  "id": "safety-bay",
+  "name": "Safety Bay",
+  "area": "Perth, Australie-Occidentale",
+  "country": "Australie",
+  "cc": "AU",
+  "lat": -32.305,
+  "lon": 115.712,
+  "dirs": [
+   "SW",
+   "S",
+   "W"
+  ],
+  "water": "flat",
+  "level": 1,
+  "months": [
+   11,
+   12,
+   1,
+   2,
+   3
+  ],
+  "kite": true,
+  "wing": true,
+  "desc": "Le Fremantle Doctor arrive chaque après-midi d'été. Le Pond est un bassin plat derrière un banc de sable.",
+  "hazards": "Faible profondeur dans le Pond. Zone naturelle protégée à proximité.",
+  "windguruId": 208581
+ }
+]

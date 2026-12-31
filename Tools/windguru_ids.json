@@ -1,0 +1,267 @@
+{
+ "La Franqui": [
+  0.7,
+  500998,
+  "France - Les Coussoules, La Franqui"
+ ],
+ "Gruissan, plage des Chalets": [
+  0.1,
+  242,
+  "France - Gruissan"
+ ],
+ "Beauduc": [
+  3.4,
+  230,
+  "France - Beauduc Plage Nord"
+ ],
+ "L'Almanarre": [
+  0.4,
+  48627,
+  "France - Almanarre, La Madrague"
+ ],
+ "Wissant": [
+  0.9,
+  110,
+  "France - Wissant"
+ ],
+ "La Torche": [
+  0.9,
+  218,
+  "France - La Torche"
+ ],
+ "Pont-Mahé": [
+  0.5,
+  1066734,
+  "France - Pont Mahé, gowind_pont_mahe"
+ ],
+ "Lacanau": [
+  0.9,
+  48561,
+  "France - Lacanau Océan"
+ ],
+ "Piantarella": [
+  0.7,
+  48676,
+  "France - Piantarella"
+ ],
+ "Lac de Monteynard": [
+  1.5,
+  1223917,
+  "Lac de Monteynard, Windbird 1506"
+ ],
+ "Tarifa, Los Lances": [
+  1.8,
+  43,
+  "Spain - Tarifa"
+ ],
+ "Valdevaqueros": [
+  0.1,
+  541946,
+  "Spain - Tarifa Spin Out, Playa de Valdevaqueros"
+ ],
+ "Sotavento": [
+  1.0,
+  559365,
+  "Spain - Sotavento, Rene Egli Center"
+ ],
+ "Flag Beach": [
+  0.5,
+  49341,
+  "Spain - Playa de Corralejo - Flag Beach"
+ ],
+ "Famara": [
+  0.7,
+  1364972,
+  "Spain - Caleta Famara, Teguise, Lanzarote, GRAFCAN"
+ ],
+ "El Trabucador": [
+  2.8,
+  48871,
+  "Spain - Trabucador"
+ ],
+ "Sant Pere Pescador": [
+  2.0,
+  48901,
+  "Spain - Sant Pere Pescador"
+ ],
+ "Praia do Guincho": [
+  0.5,
+  31,
+  "Portugal - Guincho"
+ ],
+ "Lagoa de Óbidos": [
+  0.7,
+  177,
+  "Portugal - Obidos"
+ ],
+ "Cabedelo": [
+  0.7,
+  103,
+  "Portugal - Viana do Castelo"
+ ],
+ "Lo Stagnone": [
+  2.0,
+  542133,
+  "Italy - Lo Stagnone di Marsala, www.Kiteseason.cz"
+ ],
+ "Porto Pollo": [
+  0.6,
+  49162,
+  "Italy - Porto Pollo"
+ ],
+ "Punta Trettu": [
+  0.5,
+  436366,
+  "Italy - Punta Trettu"
+ ],
+ "Campione del Garda": [
+  0.8,
+  49187,
+  "Italy - Campione"
+ ],
+ "Lac de Silvaplana": [
+  0.6,
+  1584,
+  "Switzerland - Lake Silvaplana"
+ ],
+ "Pounda": [
+  1.1,
+  49230,
+  "Greece - Pounda"
+ ],
+ "Mikri Vigla": [
+  0.7,
+  1089252,
+  "Greece - Mikri Vigla, Naxos kitelife"
+ ],
+ "Prasonisi": [
+  0.7,
+  1294026,
+  "Greece - Wind4Fun Prasonisi, Wind4Fun Prasonisi beach"
+ ],
+ "Brouwersdam": [
+  0.5,
+  586879,
+  "Netherlands - Brouwersdam, Natural High Flight Zone"
+ ],
+ "Workum": [
+  0.3,
+  48267,
+  "Netherlands - Workum"
+ ],
+ "Sankt Peter-Ording": [
+  2.0,
+  233,
+  "Germany - Sankt Peter-Ording"
+ ],
+ "Klitmøller": [
+  1.3,
+  11,
+  "Denmark - Klitmøller"
+ ],
+ "Lagune de Dakhla": [
+  2.6,
+  501310,
+  "Morocco - Dakhla Camps"
+ ],
+ "Essaouira": [
+  0.6,
+  26,
+  "Morocco - Essaouira"
+ ],
+ "El Gouna": [
+  2.0,
+  1250511,
+  "Egypt - KBC El Gouna, KBC El Gouna"
+ ],
+ "Lagune de Dahab": [
+  1.2,
+  12,
+  "Egypt - Dahab"
+ ],
+ "Kite Beach, Santa Maria": [
+  3.7,
+  206841,
+  "Cape Verde - Sal / Santa Maria"
+ ],
+ "Blouberg, Kite Beach": [
+  1.0,
+  206959,
+  "South Africa - Dolphin Beach"
+ ],
+ "Langebaan": [
+  1.1,
+  21691,
+  "South Africa - Langebaan"
+ ],
+ "Paje": [
+  0.4,
+  939368,
+  "Tanzania, United Republic of - Paje Beach - Mahali Kite, Mahali Zanzibar"
+ ],
+ "Le Morne": [
+  0.4,
+  118,
+  "Mauritius - Le Morne"
+ ],
+ "Cumbuco": [
+  0.0,
+  68535,
+  "Brazil - Cumbuco"
+ ],
+ "Praia do Preá": [
+  0.3,
+  181966,
+  "Brazil - Praia do Prea Rancho do Peixe"
+ ],
+ "Cabarete": [
+  0.2,
+  1270627,
+  "Dominican Republic - KWind Cabarete, VIBRA-Kiteschool Bozo Beach"
+ ],
+ "Atlantis Beach": [
+  5.1,
+  209061,
+  "Bonaire, Sint Eustatius and Saba - Atlantis"
+ ],
+ "Hood River": [
+  0.8,
+  95,
+  "United States - Hood River (Gorge)"
+ ],
+ "Cape Hatteras": [
+  10.0,
+  62,
+  "United States - Cape Hatteras"
+ ],
+ "Kanaha, Kite Beach": [
+  1.0,
+  208805,
+  "United States - Lower Kanaha"
+ ],
+ "La Ventana": [
+  0.5,
+  206922,
+  "Mexico - La ventana"
+ ],
+ "Mũi Né": [
+  2.8,
+  206923,
+  "Viet Nam - Mui Ne Bay"
+ ],
+ "Lagon de Kalpitiya": [
+  17.8,
+  115722,
+  "Sri Lanka - Kalpitiya"
+ ],
+ "Bulabog Beach": [
+  0.2,
+  1281054,
+  "Philippines - KWind Habagat Kiteboarding Center, Bulabog Beach Boracay"
+ ],
+ "Safety Bay": [
+  0.6,
+  208581,
+  "Australia - Safety Bay"
+ ]
+}

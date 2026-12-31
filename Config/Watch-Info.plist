@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>WKApplication</key>
+	<true/>
+	<key>WKCompanionAppBundleIdentifier</key>
+	<string>$(APP_BUNDLE_ID)</string>
+	<key>WKBackgroundModes</key>
+	<array>
+		<string>workout-processing</string>
+	</array>
+	<key>NSMotionUsageDescription</key>
+	<string>Rafale utilise l'accéléromètre et le baromètre de la montre pour mesurer la hauteur de tes sauts.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Rafale utilise le GPS de la montre pour mesurer ta vitesse, ta distance et ton élan avant chaque saut.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Rafale lit tes séances pour afficher tes sessions de kite et de wing.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Rafale enregistre chaque session comme une séance d'entraînement, ce qui garde la mesure active pendant que tu navigues.</string>
+</dict>
+</plist>
