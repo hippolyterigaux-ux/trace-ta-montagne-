@@ -55,7 +55,7 @@ case "$ECOUTE" in ""|*[!0-9a-fA-F.:]*) echo "ECOUTE : une adresse IP, par exempl
 case "$SMTP_HOTE" in ""|*[!A-Za-z0-9.-]*) echo "SMTP_HOTE : un nom comme smtp.gmail.com"; exit 1;; esac
 case "$SMTP_SECURITE" in ""|tls|starttls|aucune) ;; *) echo "SMTP_SECURITE : tls, starttls ou aucune."; exit 1;; esac
 if [ -z "$INSCRIPTION" ]; then
-  INSCRIPTION="$(sed -n 's/^Environment=INSCRIPTION=//p' "$UNITES/potes.service" 2>/dev/null | head -1)"
+  INSCRIPTION="$( { sed -n 's/^Environment=INSCRIPTION=//p' "$UNITES/potes.service" 2>/dev/null || true; } | head -1)"
   INSCRIPTION="${INSCRIPTION:-invitation}"
 fi
 case "$INSCRIPTION" in invitation|courriel) ;; *) echo "INSCRIPTION : invitation ou courriel."; exit 1;; esac
