@@ -2061,3 +2061,10 @@ if ('serviceWorker' in navigator) {
 
 // Accès aux fonctions internes pour les tests automatiques.
 window.__app = { state, settings, setTrack, loadFile, openRoute, openPlace, openHiver, get massif() { return massif; }, get hiver() { return hiver; } };
+
+// Édition « potes » (onglets Accueil et Profil, partage des sorties) : chargée à
+// part, après tout le reste. Si elle manque ou échoue, la carte et le guidage
+// fonctionnent exactement comme sans elle.
+import('./potes/potes.js')
+  .then((m) => m.demarrer({ state, settings, map, mapReady, setTrack, startNav, stopNav, startGps, toast, closeSheets, openRoute, openHiver }))
+  .catch((e) => console.warn('Édition potes indisponible :', e?.message || e));

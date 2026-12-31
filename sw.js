@@ -18,6 +18,22 @@ const SHELL = [
   'js/geoid-data.js',
   'js/explore.js',
   'js/hiver.js',
+  'potes.css',
+  'js/potes/potes.js',
+  'js/potes/config.js',
+  'js/potes/contexte.js',
+  'js/potes/api.js',
+  'js/potes/outils.js',
+  'js/potes/navigation.js',
+  'js/potes/trace.js',
+  'js/potes/carte.js',
+  'js/potes/connexion.js',
+  'js/potes/accueil.js',
+  'js/potes/fil.js',
+  'js/potes/sortie.js',
+  'js/potes/publier.js',
+  'js/potes/profil.js',
+  'js/potes/admin.js',
   'donnees/queyras.json',
   'donnees/queyras-hiver.json',
   'vendor/maplibre-gl.js',
@@ -53,7 +69,10 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   // Les tuiles de carte sont gardées par la page elle-même (js/maps.js).
-  if (new URL(req.url).origin === self.location.origin) event.respondWith(shell(req));
+  const url = new URL(req.url);
+  // Le serveur des potes (/api/) n'est jamais intercepté ni gardé : ses réponses
+  // dépendent du membre connecté et doivent toujours venir du réseau.
+  if (url.origin === self.location.origin && !url.pathname.startsWith('/api/')) event.respondWith(shell(req));
 });
 
 // Application : toujours depuis le téléphone, pour s'ouvrir tout de suite même

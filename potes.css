@@ -1,0 +1,422 @@
+/* Édition « potes » : onglets Accueil / Carte / Profil, fil des sorties, profils.
+   Tout est ici, à part de style.css ; les couleurs et les boutons sont ceux de
+   l'appli (variables de style.css). Rien ne s'applique tant que js/potes/potes.js
+   n'a pas posé la classe « potes » sur <body>. */
+
+:root { --onglets: 58px; }
+
+/* --- Barre d'onglets --- */
+#onglets {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 7;
+  display: flex;
+  height: calc(var(--onglets) + var(--sab));
+  padding: 0 var(--sar) var(--sab) var(--sal);
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+#onglets button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--onglets);
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+#onglets button.actif { color: var(--accent); }
+#onglets .p-ico { width: 26px; height: 26px; }
+/* Pendant le guidage, tout l'écran revient à la carte. */
+body.navigating #onglets { display: none; }
+
+/* Le panneau de la carte garde sa place : il s'allonge simplement vers le bas,
+   sous les onglets. Sa hauteur mesurée (marges de la carte, mention de la source)
+   tient donc compte des onglets sans rien changer dans js/app.js. */
+body.potes:not(.navigating) #panel { padding-bottom: calc(var(--sab) + 14px + var(--onglets)); }
+
+.p-ico { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* --- Écrans Accueil et Profil (par-dessus la carte, qui reste en place dessous) --- */
+#potes-ecran {
+  position: fixed;
+  inset: 0 0 calc(var(--onglets) + var(--sab)) 0;
+  z-index: 6;
+  background: var(--bg);
+}
+.p-ecran { display: flex; flex-direction: column; height: 100%; }
+.p-barre {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: calc(var(--sat) + 8px) calc(var(--sar) + 14px) 8px calc(var(--sal) + 14px);
+}
+/* Le nom du groupe peut être long : deux lignes au plus, sans pousser les boutons. */
+.p-barre h1 { flex: 1; min-width: 0; margin: 0; font-size: 20px; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.p-rond { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--bg2); border: 1px solid var(--line); }
+.p-publier { flex: none; display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 16px 0 12px; border-radius: 24px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.p-defile {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px calc(var(--sar) + 14px) 24px calc(var(--sal) + 14px);
+}
+
+/* --- Pages empilées (sortie, profil d'un membre, formulaire…) --- */
+.p-page {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.p-entete {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: calc(var(--sat) + 4px) calc(var(--sar) + 8px) 4px calc(var(--sal) + 4px);
+  border-bottom: 1px solid var(--line);
+}
+.p-entete h2 { flex: 1; min-width: 0; margin: 0; font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-retour { flex: none; width: 48px; height: 48px; display: grid; place-items: center; background: none; }
+.p-retour .p-ico { width: 28px; height: 28px; }
+.p-corps {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(var(--sab) + 28px);
+}
+.p-bloc { padding: 14px calc(var(--sar) + 14px) 0 calc(var(--sal) + 14px); }
+.p-bloc h1, .p-defile h1 { margin: 10px 0 6px; font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
+.p-bloc h2, .p-defile h2 { margin: 24px 0 10px; font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.p-feuille-corps > .primary, .p-feuille-corps > .secondary, .p-feuille-corps > .danger { margin-top: 8px; }
+
+/* --- Éléments communs --- */
+.p-avatar {
+  flex: none;
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #fff;
+  font-weight: 800;
+  font-size: 15px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+}
+.p-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.p-avatar.grand { width: 80px; height: 80px; font-size: 30px; }
+.p-puce {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.p-puce.cond-excellent, .p-puce.cond-good, .p-puce.etat-valide { border-color: #2fbf7a; color: #9be3b0; }
+.p-puce.cond-average { border-color: var(--warn); color: #ffd08a; }
+.p-puce.cond-poor, .p-puce.cond-awful, .p-puce.etat-alerte { border-color: #ff6b70; color: #ffb3b6; }
+.p-puce.etat-epuisee, .p-puce.etat-expiree { color: var(--muted); }
+.p-attente, .p-vide, .p-discret { color: var(--muted); text-align: center; margin: 18px 0; }
+.p-discret { text-align: left; margin: 6px 0 12px; }
+.p-vide p { margin: 0 0 12px; }
+.p-vide button { width: 100%; }
+.p-seul { display: block; width: calc(100% - 28px); margin: 0 auto; }
+.p-large { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 10px; }
+.p-lien { min-height: 44px; padding: 0 4px; background: none; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.p-arme { color: #fff !important; background: var(--alert) !important; text-decoration: none; border-radius: 10px; padding: 0 10px; }
+.p-erreur { margin: 12px 0; padding: 10px 12px; border-radius: 10px; background: #ffe9ed; color: #8a0019; border-left: 4px solid #e0002a; font-weight: 600; }
+.p-etat { margin: 12px 0; color: var(--text); font-weight: 600; }
+.p-bandeau {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  font-size: 15px;
+}
+.p-bandeau span { flex: 1; min-width: 0; }
+.p-bandeau button { flex: none; min-height: 44px; padding: 0 12px; font-size: 15px; }
+.p-horsligne { border-color: var(--warn); color: #ffd08a; }
+.p-alerte { border-color: #ff6b70; color: #ffb3b6; }
+
+/* Sélecteurs à deux ou plusieurs choix */
+.p-bascule, .p-periodes { display: flex; gap: 0; margin: 0 0 14px; padding: 4px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); }
+.p-bascule button, .p-periodes button { flex: 1; min-height: 44px; padding: 0 8px; border-radius: 10px; background: none; color: var(--muted); font-weight: 700; font-size: 15px; white-space: nowrap; }
+.p-bascule button.actif, .p-periodes button.actif { background: var(--accent); color: var(--on-accent); }
+/* Quatre périodes sur une ligne, même sur un petit écran : le libellé le plus long passe sur deux lignes. */
+.p-periodes button { flex: 1 1 auto; padding: 4px 6px; font-size: 14px; line-height: 1.15; white-space: normal; }
+
+/* --- Accueil : ma position --- */
+.p-position {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+}
+.p-position > .p-ico { width: 28px; height: 28px; color: var(--accent); }
+.p-position-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.p-position-texte b { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.p-position-texte small { color: var(--muted); font-size: 13px; }
+.p-coords { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; }
+.p-altitude { flex: none; text-align: right; }
+.p-altitude b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.p-altitude span { font-size: 12px; color: var(--muted); }
+.p-position button { flex: none; min-height: 44px; padding: 0 14px; font-size: 15px; }
+
+/* --- Carte d'une sortie dans le fil --- */
+.p-carte-sortie {
+  margin: 0 0 14px;
+  padding: 12px 12px 6px;
+  border-radius: 16px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.p-carte-sortie > header { display: flex; align-items: center; gap: 8px; }
+.p-auteur { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; background: none; text-align: left; }
+.p-auteur > span:last-child { min-width: 0; display: flex; flex-direction: column; }
+.p-auteur b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-auteur small { color: var(--muted); font-size: 13px; }
+.p-carte-sortie h3 { margin: 8px 0 2px; font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; }
+.p-itineraire { margin: 0 0 4px; color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
+.p-media { display: grid; grid-template-columns: 1fr; gap: 6px; height: 170px; margin: 10px 0; border-radius: 12px; overflow: hidden; }
+.p-media.deux { grid-template-columns: 3fr 2fr; }
+.p-photo { position: relative; min-width: 0; min-height: 0; background: var(--bg); overflow: hidden; }
+.p-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.p-photo.absente::after { content: "Photo indisponible"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
+.p-chiffres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 6px; }
+.p-chiffres > div { min-width: 0; text-align: center; }
+.p-chiffres b { display: block; font-size: 19px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.p-chiffres span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-chiffres.quatre { grid-template-columns: repeat(4, 1fr); }
+.p-chiffres.quatre b { font-size: 17px; }
+.p-chiffres.six { gap: 14px 8px; margin: 16px 0 4px; padding: 14px 8px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); }
+.p-carte-sortie > footer { display: flex; align-items: center; gap: 14px; margin-top: 4px; border-top: 1px solid var(--line); padding-top: 4px; }
+.p-cham { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px 0 10px; margin-left: -6px; border-radius: 24px; background: none; color: var(--text); font-weight: 700; }
+.p-cham.donne { color: var(--accent); }
+.p-cham.donne .p-ico { fill: var(--accent); fill-opacity: .35; }
+.p-compteur { display: flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+.p-fil-fin button { width: 100%; }
+
+/* --- Mini-carte : tuiles du fond de carte, trace par-dessus --- */
+.p-minicarte { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #dfe5ea; }
+.p-tuile { position: absolute; max-width: none; pointer-events: none; -webkit-user-drag: none; }
+.p-minitrace { position: absolute; inset: 0; width: 100%; height: 100%; }
+.p-minitrace polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.p-minitrace .bord { stroke: #fff; stroke-width: 7; }
+.p-minitrace .trait { stroke: #0a4fd8; stroke-width: 4; }
+.p-minitrace circle { stroke: #fff; stroke-width: 2; }
+.p-minitrace .depart { fill: var(--ok); }
+.p-minitrace .arrivee { fill: var(--alert); }
+.p-minicarte-source { position: absolute; left: 0; bottom: 0; padding: 1px 5px; background: rgba(255, 255, 255, .75); color: #333; font-size: 9px; border-radius: 0 4px 0 0; }
+.p-minicarte.p-grande { height: 240px; border-radius: 14px; }
+.p-minicarte.p-moyenne { height: 180px; border-radius: 12px; }
+
+/* --- Page d'une sortie --- */
+.p-tete { height: 250px; width: 100%; }
+.p-photo.p-tete { cursor: zoom-in; }
+.p-puces { display: flex; flex-wrap: wrap; gap: 6px; }
+.p-profil { position: relative; height: 110px; border-radius: 12px; background: var(--bg2); overflow: hidden; }
+.p-profil-svg { display: block; width: 100%; height: 100%; }
+.p-profil-svg path { fill: var(--accent); }
+.p-profil-min, .p-profil-max { position: absolute; top: 4px; font-size: 12px; font-weight: 600; }
+.p-profil-min { left: 8px; }
+.p-profil-max { right: 8px; }
+.p-actions-trace { margin-top: 14px; }
+.p-actions-trace button { padding: 0 8px; font-size: 16px; }
+button.secondary.actif { border-color: var(--accent); color: var(--accent); }
+.p-galerie { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; align-items: start; }
+.p-galerie button { padding: 0; background: none; text-align: left; min-width: 0; }
+.p-galerie .p-photo { aspect-ratio: 4 / 3; border-radius: 12px; }
+.p-galerie small { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.p-note { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 17px; line-height: 1.5; -webkit-user-select: text; user-select: text; }
+.p-chams { display: flex; align-items: center; gap: 6px; margin-top: 22px; padding: 4px 8px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); }
+.p-chams .p-cham { margin-left: 0; }
+.p-qui { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 48px; background: none; color: var(--muted); font-size: 14px; text-align: right; }
+.p-qui > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-pile { display: flex; flex: none; }
+.p-pile .p-avatar { width: 28px; height: 28px; font-size: 11px; margin-left: -8px; border: 2px solid var(--bg2); }
+.p-pile .p-avatar:first-child { margin-left: 0; }
+.p-commentaire { display: flex; gap: 10px; margin-bottom: 12px; }
+.p-commentaire > div { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 4px 14px 14px 14px; background: var(--bg2); }
+.p-commentaire p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.p-commentaire-tete { display: flex; align-items: baseline; gap: 8px; }
+.p-commentaire-tete b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-commentaire-tete small { flex: none; color: var(--muted); font-size: 12px; }
+.p-auteur-mini { flex: none; width: 44px; height: 44px; padding: 0; background: none; display: grid; place-items: center; }
+.p-commenter { display: flex; align-items: flex-end; gap: 8px; }
+.p-commenter .p-zone { flex: 1; margin: 0; }
+.p-commenter button { flex: none; }
+.p-zone {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin: 6px 0 0;
+  padding: 12px 14px;
+  background: var(--bg2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 17px;
+  resize: vertical;
+  -webkit-user-select: text; user-select: text;
+}
+.p-zone::placeholder { color: var(--muted); }
+/* L'un sous l'autre : côte à côte, « Supprimer la sortie » passait sur deux lignes. */
+.p-gestion { margin-top: 26px; flex-direction: column; }
+.p-signaler { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 18px; color: var(--muted); }
+.p-ligne-membre, .item.p-ligne-membre { display: flex; align-items: center; gap: 12px; }
+
+/* Photo en grand */
+.p-visionneuse { position: fixed; inset: 0; z-index: 30; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.p-visionneuse img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; }
+.p-visionneuse p { flex: none; margin: 0; padding: 10px 16px calc(var(--sab) + 12px); color: #fff; text-align: center; overflow-wrap: anywhere; }
+.p-visionneuse .close { position: absolute; top: calc(var(--sat) + 6px); right: calc(var(--sar) + 16px); color: #fff; background: rgba(0, 0, 0, .5); border-radius: 50%; }
+
+/* --- Formulaires --- */
+.p-form { padding: 6px calc(var(--sar) + 14px) 0 calc(var(--sal) + 14px); }
+.p-connexion .p-form, .p-bloc .p-form { padding-left: 0; padding-right: 0; }
+.p-form h3 { margin: 22px 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.p-form .field { margin: 12px 0; }
+.p-form .field input.text, .p-feuille-corps input.text { margin: 6px 0 0; }
+.p-form .field small { display: block; margin-top: 4px; font-weight: 400; font-size: 14px; color: var(--muted); }
+.p-form input, .p-form select, .p-form textarea { color-scheme: dark; }
+.p-form input[type="date"] { -webkit-appearance: none; appearance: none; text-align: left; }
+.p-form > .primary, .p-form > .secondary { width: 100%; margin-top: 10px; }
+.p-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.p-deux .field { min-width: 0; margin: 12px 0; }
+.p-duree { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-weight: 400; }
+.p-duree input.text { margin: 0; width: 84px; }
+.p-trace-resume { margin: 10px 0; font-weight: 600; overflow-wrap: anywhere; }
+.p-trace-choix .secondary { width: 100%; }
+.p-photo-ligne { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+.p-photo-ligne .p-photo { flex: none; width: 96px; height: 96px; border-radius: 12px; }
+.p-photo-ligne > div:last-child { flex: 1; min-width: 0; }
+.p-photo-ligne input.text { margin: 0; }
+.p-connexion { text-align: center; padding-top: calc(var(--sat) + 28px); }
+.p-connexion img { border-radius: 16px; }
+.p-connexion h1 { margin: 12px 0 6px; }
+.p-intro { margin: 0 0 8px; color: var(--muted); }
+.p-connexion .p-form { text-align: left; max-width: 420px; margin: 0 auto; }
+.p-encadre { padding: 4px 14px 14px !important; border-radius: 16px; background: var(--bg2); border: 1px solid var(--line); }
+.p-encadre input.text, .p-encadre select { background: var(--bg); }
+
+/* --- Profil --- */
+.p-identite { display: flex; align-items: center; gap: 14px; }
+.p-identite > div { min-width: 0; }
+.p-identite h1 { margin: 0; font-size: 24px; overflow-wrap: anywhere; }
+.p-identite .p-puce { margin: 4px 6px 0 0; }
+.p-arobase { margin: 2px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.p-bio { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.p-compteurs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
+.p-compteurs > * { min-width: 0; min-height: 60px; padding: 6px 2px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); text-align: center; color: var(--text); }
+.p-compteurs b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.p-compteurs span { display: block; font-size: 13px; color: var(--muted); }
+.p-compteurs button span { text-decoration: underline; text-underline-offset: 3px; }
+.p-suivre { flex: none; min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--accent); color: var(--on-accent); font-weight: 700; white-space: nowrap; }
+.p-suivre.actif { background: var(--bg); color: var(--text); border: 1px solid var(--line); }
+.p-profil-tete > .p-suivre { width: 100%; min-height: 52px; border-radius: 12px; font-size: 17px; }
+.p-graphe { margin: 14px 0; padding: 10px 12px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); }
+.p-graphe-titre, .p-graphe-axe { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+.p-graphe-titre span:first-child { font-weight: 700; color: var(--text); font-size: 14px; }
+.p-graphe-svg { display: block; width: 100%; height: 110px; margin: 8px 0 4px; border-bottom: 1px solid var(--line); }
+.p-graphe-svg rect { fill: var(--accent); }
+.p-graphe-svg rect.vide { fill: var(--line); }
+.p-repartition { margin-bottom: 18px; }
+.p-repartition > div { display: grid; grid-template-columns: minmax(0, 9em) 1fr 2.5em; align-items: center; gap: 10px; min-height: 30px; font-size: 15px; }
+.p-repartition span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-repartition b { text-align: right; font-variant-numeric: tabular-nums; }
+.p-barre-fond { height: 10px; border-radius: 5px; background: var(--bg2); overflow: hidden; }
+.p-barre-fond i { display: block; height: 100%; border-radius: 5px; background: var(--accent); }
+.p-membre { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 6px 10px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); }
+.p-membre-qui { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0; background: none; text-align: left; }
+.p-membre-qui > span:last-child { min-width: 0; display: flex; flex-direction: column; }
+.p-membre-qui b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-membre-qui b .p-puce { margin-left: 6px; padding: 1px 8px; font-size: 11px; vertical-align: 1px; }
+.p-membre-qui small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-membre-qui > .p-ico { width: 26px; height: 26px; margin: 0 7px; color: var(--accent); }
+.p-membre.inactif .p-avatar { opacity: .45; }
+/* À faire : le nom de la course est l'information, on le laisse passer à la ligne. */
+.p-afaire .p-membre-qui b, .p-afaire .p-membre-qui small { white-space: normal; overflow-wrap: anywhere; }
+.p-afaire .p-membre { padding-top: 10px; padding-bottom: 10px; }
+.p-avatar-choix { display: flex; align-items: center; gap: 14px; margin: 14px 0; }
+.p-avatar-choix > div { flex: 1; min-width: 0; }
+.p-avatar-choix .secondary { width: 100%; }
+
+/* --- Administration --- */
+.p-tuiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.p-tuiles > * { min-width: 0; min-height: 84px; padding: 10px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); color: var(--text); text-align: center; }
+.p-tuiles b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
+.p-tuiles span { display: block; font-size: 14px; color: var(--muted); }
+.p-tuiles button span { text-decoration: underline; text-underline-offset: 3px; }
+.p-invitation, .p-signalement { margin-bottom: 10px; padding: 12px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); }
+.p-invitation > div:first-child, .p-signalement > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.p-signalement > div:first-child b { min-width: 0; overflow-wrap: anywhere; }
+.p-invitation p, .p-signalement p { margin: 6px 0 2px; overflow-wrap: anywhere; }
+.p-invitation small, .p-signalement small { display: block; color: var(--muted); font-size: 13px; }
+.p-invitation.etat-epuisee .p-code-ligne, .p-invitation.etat-expiree .p-code-ligne { color: var(--muted); text-decoration: line-through; }
+.p-code-ligne { font-size: 18px; font-variant-numeric: tabular-nums; letter-spacing: .03em; -webkit-user-select: text; user-select: text; }
+.p-invitation-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.p-invitation-actions .secondary { min-height: 44px; }
+.p-code { text-align: center; letter-spacing: .04em; margin: 14px 0 !important; overflow-wrap: anywhere; }
+.p-copiable { white-space: pre-wrap; color: var(--text) !important; -webkit-user-select: text; user-select: text; }
+.p-motif { padding: 8px 10px; border-radius: 10px; background: var(--bg); }
+.p-signalement .row { margin-top: 10px; }
+.p-signalement.traite { opacity: .8; }
+
+/* --- Aperçu d'une sortie sur la grande carte (« Voir sur la carte ») --- */
+#potes-apercu {
+  position: fixed;
+  top: calc(var(--sat) + 10px);
+  left: calc(var(--sal) + 10px);
+  right: calc(var(--sar) + 72px);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px 6px 12px;
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .4);
+}
+body.navigating #potes-apercu { display: none; }
+.p-apercu-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.p-apercu-texte b, .p-apercu-texte small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-apercu-texte small { color: var(--muted); font-size: 13px; }
+#potes-apercu .primary { flex: none; min-height: 44px; padding: 0 14px; font-size: 15px; }
+#potes-apercu .close { flex: none; margin-right: 0; }
+
+@media (max-width: 370px) {
+  .p-chiffres b { font-size: 17px; }
+  .p-chiffres.quatre b { font-size: 15px; }
+  .p-publier { padding: 0 12px 0 8px; }
+  .p-actions-trace button { font-size: 15px; }
+}
+
+/* Administration : la ligne « vu le … » d'un compte peut passer à la ligne plutôt que d'être coupée. */
+.p-page-admin .p-membre-qui small { white-space: normal; }

@@ -1,0 +1,13 @@
+{
+  "name": "potes-serveur",
+  "version": "1.0.0",
+  "description": "Petit serveur pour partager ses sorties de ski de rando entre potes (aucune dépendance npm).",
+  "type": "module",
+  "main": "serveur.js",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node serveur.js",
+    "test": "node --test"
+  }
+}
