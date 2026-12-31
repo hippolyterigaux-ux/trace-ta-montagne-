@@ -3,7 +3,7 @@
 import { distance, bearing, angleDiff, cardinal, circleRing } from './geo.js';
 import { parseGpx, buildGpx } from './gpx.js';
 import { buildTrack, reversePoints, progress, estimateTime, geoidHeight, at, courseFrom } from './nav.js';
-import { BASEMAPS, OVERLAYS, RELIEF, HILLSHADE, mapTiles, installTileProtocol, aroundPlan, areaPlan, countMissing, planMb, offlinePlan, downloadTiles, cacheStats, clearTiles } from './maps.js';
+import { BASEMAPS, OVERLAYS, RELIEF, HILLSHADE, mapTiles, tileUrl, installTileProtocol, aroundPlan, areaPlan, countMissing, planMb, offlinePlan, downloadTiles, cacheStats, clearTiles } from './maps.js';
 import { store } from './store.js';
 import { loadMassif, massifGeojson, routesGeojson, search, normalize, frDate, conditionText, PLACE_TYPES } from './explore.js';
 import { loadHiver, hiverGeojson, variantLine, variantGeojson, delicatWaypoints, hiverNear } from './hiver.js';
@@ -1219,18 +1219,28 @@ function trackBox() {
   return [west, south, east, north];
 }
 // Large cadre en vue lointaine autour d'un rectangle. La marge de chaque niveau
-// couvre la demi-diagonale d'un grand écran de téléphone (520 px) au zoom le
-// plus large où ce niveau s'affiche : l'écran reste plein même carte tournée.
-const FRAME_PX = 520;
+// couvre la demi-diagonale de l'écran au zoom le plus large où ce niveau
+// s'affiche : l'écran reste plein quel que soit le cap de la carte. Le calcul se
+// fait en coordonnées de la projection (et non en degrés) : à ces distances,
+// un degré de latitude ne vaut pas le même nombre de pixels au nord et au sud.
+const FRAME_PX = Math.max(520, Math.ceil(Math.hypot(screen.width || 0, screen.height || 0) / 2) + 16);
 function frameJobs([west, south, east, north]) {
   const basemap = BASEMAPS.find((b) => b.id === settings.basemap);
-  const cos = Math.cos((((south + north) / 2) * Math.PI) / 180);
+  const mx = (lon) => (lon + 180) / 360;
+  const my = (lat) => (1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2;
   const jobs = [];
   for (let z = 5; z <= FAR_ZOOM; z++) {
     // Le niveau z s'affiche à partir du zoom z − 1 ; le niveau 5 ne sert que de repli sous le 6.
-    const mLon = (FRAME_PX * 360) / (512 * 2 ** (Math.max(z, 6) - 1));
-    const mLat = mLon * cos;
-    jobs.push(...areaPlan([west - mLon, Math.max(south - mLat, -84), east + mLon, Math.min(north + mLat, 84)], [basemap], z, z));
+    const m = FRAME_PX / (512 * 2 ** (Math.max(z, 6) - 1));
+    const n = 2 ** z;
+    const clamp = (v) => Math.min(n - 1, Math.max(0, Math.floor(v * n)));
+    const x0 = clamp(mx(west) - m);
+    const x1 = clamp(mx(east) + m);
+    const y0 = clamp(my(north) - m);
+    const y1 = clamp(my(south) + m);
+    for (let x = x0; x <= x1; x++) {
+      for (let y = y0; y <= y1; y++) jobs.push({ url: tileUrl(basemap, z, x, y), layer: basemap, z });
+    }
   }
   return jobs;
 }
@@ -1296,8 +1306,8 @@ function baseJobs() {
 async function preloadBase() {
   if (!massif || !settings.preload || !navigator.onLine || navigator.connection?.saveData || !('caches' in window)) return;
   if (offAbort || baseAbort) return;
-  // « c2 » : cadre lointain élargi (carte tournée) ; le changer relance le complément.
-  const key = `c2|${massif.massif}|${settings.basemap}|${state.track ? trackBox().map((v) => v.toFixed(1)).join() : ''}`;
+  // « c3 » : cadre lointain élargi (carte tournée) ; le changer relance le complément.
+  const key = `c3|${massif.massif}|${settings.basemap}|${state.track ? trackBox().map((v) => v.toFixed(1)).join() : ''}`;
   if (localStorage.getItem('fond') === key) return;
   baseAbort = new AbortController();
   const res = await downloadTiles(baseJobs(), () => {}, baseAbort.signal).catch(() => null);
@@ -2060,4 +2070,4 @@ if ('serviceWorker' in navigator) {
 }
 
 // Accès aux fonctions internes pour les tests automatiques.
-window.__app = { state, settings, setTrack, loadFile, openRoute, openPlace, openHiver, get massif() { return massif; }, get hiver() { return hiver; } };
+window.__app = { state, settings, setTrack, loadFile, openRoute, openPlace, openHiver, offJobs, get massif() { return massif; }, get hiver() { return hiver; } };
