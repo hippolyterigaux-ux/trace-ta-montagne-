@@ -2080,6 +2080,59 @@ showInstall();
 
 // ------------------------------------------------------------------ Actions
 
+// Mesure de fluidité : la carte se déplace seule quelques secondes et on compte
+// les images réellement dessinées. Sert à juger, sur le téléphone lui-même, un
+// fond de carte ou la vue 3D.
+let mesureEnCours = false;
+async function mesurerFluidite() {
+  if (mesureEnCours) return;
+  if (state.navigating) {
+    toast('Arrête le guidage avant de mesurer.');
+    return;
+  }
+  mesureEnCours = true;
+  closeSheets();
+  await new Promise((ok) => setTimeout(ok, 450));
+  const depart = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
+  const ecarts = [];
+  let dernier = 0;
+  let actif = true;
+  const image = (t) => {
+    if (!actif) return;
+    if (dernier) ecarts.push(t - dernier);
+    dernier = t;
+    requestAnimationFrame(image);
+  };
+  requestAnimationFrame(image);
+  const etape = (vue) =>
+    new Promise((ok) => {
+      const fin = setTimeout(ok, 2500); // garde-fou si le mouvement est interrompu
+      map.once('moveend', () => {
+        clearTimeout(fin);
+        ok();
+      });
+      map.easeTo({ ...vue, duration: 1500, easing: (x) => x, freezeElevation: settings.threeD });
+    });
+  const cote = map.unproject([map.getCanvas().clientWidth * 1.1, map.getCanvas().clientHeight / 2]);
+  await etape({ center: cote }); // glisser d'un écran
+  await etape({ zoom: depart.zoom - 1 }); // dézoomer
+  await etape({ bearing: depart.bearing + 90 }); // tourner
+  await etape(depart); // revenir
+  actif = false;
+  mesureEnCours = false;
+  const total = ecarts.reduce((a, b) => a + b, 0);
+  if (!ecarts.length || !total) return;
+  const ips = Math.round((ecarts.length / total) * 1000);
+  const lentes = Math.round((ecarts.filter((e) => e > 34).length / ecarts.length) * 100);
+  const pire = Math.round(Math.max(...ecarts));
+  const avis = ips >= 50 && lentes <= 5 ? 'Très fluide' : ips >= 30 ? 'Fluide' : 'Saccadé : essaie sans la 3D, ou avec un autre fond de carte';
+  const fond = BASEMAPS.find((b) => b.id === settings.basemap)?.name || '';
+  const texte = `${avis}. ${ips} images par seconde, ${lentes} % d'images lentes, pire image ${pire} ms. Fond : ${fond}${settings.threeD ? ', vue 3D' : ''}, écran ×${map.getPixelRatio()}.`;
+  $('fluidite-resultat').textContent = texte;
+  openSheet('sheet-settings');
+  $('fluidite-resultat').scrollIntoView({ block: 'end' });
+}
+
 const actions = {
   install,
   'browse-close': () => closeBrowse(),
@@ -2104,6 +2157,7 @@ const actions = {
     renderPosition();
   },
   settings: () => openSheet('sheet-settings'),
+  fluidite: mesurerFluidite,
   export: () => {
     closeSheets();
     exportRec();
