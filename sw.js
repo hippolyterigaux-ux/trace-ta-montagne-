@@ -1,6 +1,6 @@
 // Service worker : rend l'application et les cartes disponibles sans réseau.
 
-const VERSION = 'v11';
+const VERSION = 'v12';
 const SHELL_CACHE = `appli-${VERSION}`;
 
 const SHELL = [

@@ -257,6 +257,12 @@ async function montrerNet() {
   netEchec = Date.now();
   toast('La carte nette n\'a pas pu se charger. Choisis un autre fond dans le menu, ou réessaie avec du réseau.', 7000);
 }
+// La légende des pentes accompagne le calque « Pentes IGN ».
+function montrerLegende() {
+  $('legende-pentes').hidden = !settings.overlays.includes('ign-pentes');
+}
+montrerLegende();
+
 // Affiche le fond de carte choisi et masque les autres.
 function montrerFond() {
   for (const b of BASEMAPS) {
@@ -1100,6 +1106,33 @@ function nextEvent(pr) {
   return best ? `Dans ${fmtM(Math.round(best.d / 10) * 10)} : ${best.text}` : '';
 }
 
+// Bilan du parcours enregistré : distance, montée et descente. L'altitude du
+// GPS tremble de quelques mètres : un dénivelé ne compte qu'au-delà de 8 m.
+let bilanFait = { n: -1 };
+function bilan() {
+  const p = state.rec;
+  if (bilanFait.n === p.length && bilanFait.depuis === state.recStart) return bilanFait;
+  let dist = 0;
+  let up = 0;
+  let down = 0;
+  let ref = null;
+  for (let i = 0; i < p.length; i++) {
+    if (i) dist += distance(p[i - 1].lat, p[i - 1].lon, p[i].lat, p[i].lon);
+    const e = p[i].ele;
+    if (e == null) continue;
+    if (ref == null) ref = e;
+    else if (e - ref >= 8) {
+      up += e - ref;
+      ref = e;
+    } else if (ref - e >= 8) {
+      down += ref - e;
+      ref = e;
+    }
+  }
+  bilanFait = { n: p.length, depuis: state.recStart, dist, up, down, alt: ref != null };
+  return bilanFait;
+}
+
 function renderNavStats() {
   const tr = state.track;
   const pr = state.prog;
@@ -1124,6 +1157,13 @@ function renderNavStats() {
     $('nav-alt-label').textContent = 'Altitude trace';
   } else {
     $('nav-alt').textContent = '–';
+  }
+  if (state.expanded) {
+    const fait = bilan();
+    $('fait-duree').textContent = state.recStart ? fmtDur(Math.max(0, (Date.now() - state.recStart) / 1000)) : '–';
+    $('fait-dist').textContent = fmtKm(fait.dist);
+    $('fait-up').textContent = fait.alt ? fmtM(fait.up) : '–';
+    $('fait-down').textContent = fait.alt ? fmtM(fait.down) : '–';
   }
   $('nav-speed').textContent = pos?.speed != null ? `${(pos.speed * 3.6).toFixed(1).replace('.', ',')} km/h` : '–';
   $('nav-acc').textContent = pos?.acc != null ? `± ${Math.round(pos.acc)} m` : '–';
@@ -1333,6 +1373,7 @@ function renderLayers() {
       saveSettings();
       layersChanged();
       map.setLayoutProperty(o.id, 'visibility', on ? 'none' : 'visible');
+      montrerLegende();
       renderLayers();
     };
     ov.appendChild(btn);

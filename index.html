@@ -21,6 +21,13 @@
 
 <div id="map"></div>
 <div id="voile-haut" aria-hidden="true"></div>
+<!-- Légende des pentes, affichée avec le calque « Pentes IGN » -->
+<ul id="legende-pentes" aria-label="Couleurs des pentes" hidden>
+  <li><i style="background:#f6e94b"></i>30–35°</li>
+  <li><i style="background:#f39a35"></i>35–40°</li>
+  <li><i style="background:#e5432d"></i>40–45°</li>
+  <li><i style="background:#c08ad4"></i>45° et +</li>
+</ul>
 
 <!-- Bandeau de guidage (en haut) -->
 <div id="guide" hidden>
@@ -119,6 +126,14 @@
     </div>
     <div id="nav-more" hidden>
       <canvas class="profile" id="profile-nav"></canvas>
+      <h3 class="stats-titre">Depuis le départ</h3>
+      <div class="stats four">
+        <div><b id="fait-duree">–</b><span>Durée</span></div>
+        <div><b id="fait-dist">–</b><span>Distance</span></div>
+        <div><b id="fait-up">–</b><span>Monté</span></div>
+        <div><b id="fait-down">–</b><span>Descendu</span></div>
+      </div>
+      <h3 class="stats-titre">Sur la trace</h3>
       <div class="stats four">
         <div><b id="nav-done">–</b><span>Parcouru</span></div>
         <div><b id="nav-down">–</b><span>D− restant</span></div>
