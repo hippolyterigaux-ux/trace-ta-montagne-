@@ -9,7 +9,8 @@ const path = require('node:path');
 const { chromium, launchOpts, TELEPHONE, TEMP, sleep, lancerServeur, api, traceSortie, chiffresTrace, ecrireGpx, fabriquerPhotos, verifier, bilan, surveiller, carteChargee, debordements } = require('./aide.cjs');
 
 const PORT = Number(process.env.PORT_ESSAI || 8792);
-const SORTIE = path.join(__dirname, 'captures');
+// CAPTURES=dossier et MODE=dark permettent de refaire la série en mode sombre ailleurs.
+const SORTIE = process.env.CAPTURES || path.join(__dirname, 'captures');
 const MDP = 'neige-poudreuse-42';
 const jour = (n) => { const d = new Date(Date.now() - n * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -27,7 +28,7 @@ const jour = (n) => { const d = new Date(Date.now() - n * 86400000); return `${d
     navigator.geolocation.clearWatch = (id) => clearInterval(id);
   };
   const telephone = async (nom, options = {}) => {
-    const ctx = await browser.newContext({ ...TELEPHONE, deviceScaleFactor: 2, permissions: ['geolocation'], geolocation: { latitude: 44.6912, longitude: 6.8731, accuracy: 5 }, ...options });
+    const ctx = await browser.newContext({ ...TELEPHONE, colorScheme: process.env.MODE === 'dark' ? 'dark' : 'light', deviceScaleFactor: 2, permissions: ['geolocation'], geolocation: { latitude: 44.6912, longitude: 6.8731, accuracy: 5 }, ...options });
     await ctx.addInitScript(gps);
     const page = await ctx.newPage();
     surveiller(page, nom, erreurs);
