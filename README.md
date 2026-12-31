@@ -43,3 +43,12 @@ Les traces hivernales viennent du jeu « Traces de randonnée hivernale » numé
 ## Technique
 
 Site statique sans étape de construction : `index.html`, `style.css`, `js/`, `sw.js`. La carte utilise MapLibre GL JS (dossier `vendor/`). Pour l'essayer en local : `python3 -m http.server` puis ouvrir `http://localhost:8000`.
+
+## Bulletins d'avalanche (en préparation)
+
+`outils/bra-maj.mjs` lit les bulletins d'estimation du risque d'avalanche de Météo-France
+(API publique, Licence Ouverte 2.0) et `.github/workflows/bra.yml` les publie tout seul dans
+la branche `donnees-bra`. Il faut une clé personnelle, gratuite, créée sur
+portail-api.meteofrance.fr (API « Bulletin Avalanche », jeton de type « API Key ») et rangée
+dans les secrets du dépôt sous le nom `MF_API_KEY`. Sans clé, la tâche ne fait rien.
+La clé ne doit jamais être écrite dans le code ni dans l'appli.

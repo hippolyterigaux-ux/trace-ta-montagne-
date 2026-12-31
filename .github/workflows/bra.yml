@@ -1,0 +1,38 @@
+# Bulletins d'estimation du risque d'avalanche (Météo-France), mis à jour tout seuls.
+#
+# La clé personnelle de l'API Météo-France est rangée dans les « secrets » du dépôt
+# (Settings > Secrets and variables > Actions > MF_API_KEY) : elle n'apparaît ni dans
+# le code ni dans l'appli. Sans clé, cette tâche ne fait rien et ne signale pas d'erreur.
+#
+# Les bulletins sont publiés dans la branche « donnees-bra » (un seul enregistrement,
+# remplacé à chaque fois), pour ne pas encombrer l'historique de l'appli.
+name: Bulletins avalanche
+
+on:
+  schedule:
+    # Heures UTC. Le bulletin sort vers 16 h (heure de Paris) : on regarde souvent
+    # l'après-midi, une fois par heure le reste du temps (bulletins modifiés).
+    - cron: '8,28,48 14-17 * * *'
+    - cron: '23 0-13,18-23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bra
+  cancel-in-progress: false
+
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Lire les bulletins
+        env:
+          MF_API_KEY: ${{ secrets.MF_API_KEY }}
+        run: bash outils/bra-publier.sh
