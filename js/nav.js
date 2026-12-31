@@ -89,35 +89,58 @@ export function reversePoints(points) {
 }
 
 /**
- * Projette une position sur la trace.
- * hint : abscisse (m) de la dernière position connue sur la trace, ou null.
- * On privilégie un point proche de la dernière abscisse, pour ne pas sauter
- * sur l'autre branche d'un aller-retour ou d'une boucle qui se recroise.
+ * Sens réel du déplacement (degrés), d'après les dernières positions, ou null
+ * s'il n'est pas sûr. On le mesure sur au moins 25 m en ligne droite : après un
+ * virage serré (conversion), on attend d'être franchement engagé dans la
+ * nouvelle direction plutôt que de donner un cap faux.
+ * trail : positions récentes [{lat, lon}], la plus récente en dernier.
  */
-export function snap(track, lat, lon, hint) {
-  const [px, py] = track.proj.toXY(lat, lon);
-  const global = nearestInRange(track, px, py, 0, track.n - 2);
-  let best = global;
-  if (hint != null) {
-    const i0 = indexAt(track, Math.max(0, hint - 150));
-    const i1 = indexAt(track, Math.min(track.total, hint + 400));
-    const local = nearestInRange(track, px, py, i0, Math.min(track.n - 2, i1));
-    if (local.offset <= global.offset + 25) best = local;
-  }
-  const { i, t, offset } = best;
-  const s = track.dist[i] + t * (track.dist[i + 1] - track.dist[i]);
-  const cx = track.x[i] + t * (track.x[i + 1] - track.x[i]);
-  const cy = track.y[i] + t * (track.y[i + 1] - track.y[i]);
-  const [slat, slon] = track.proj.toLatLon(cx, cy);
-  return { i, t, s, offset, lat: slat, lon: slon };
+export function courseFrom(trail, acc = 0) {
+  const last = trail.length - 1;
+  if (last < 1) return null;
+  const now = trail[last];
+  const need = Math.max(25, acc * 2.5);
+  let j = last - 1;
+  while (j >= 0 && distance(trail[j].lat, trail[j].lon, now.lat, now.lon) < need) j--;
+  if (j < 0) return null;
+  // Le trajet entre les deux doit être à peu près droit : le point du milieu
+  // doit se trouver près du milieu de la ligne droite.
+  const mid = trail[Math.round((j + last) / 2)];
+  const off = distance(mid.lat, mid.lon, (trail[j].lat + now.lat) / 2, (trail[j].lon + now.lon) / 2);
+  if (off > Math.max(10, acc * 1.5)) return null;
+  return bearing(trail[j].lat, trail[j].lon, now.lat, now.lon);
 }
 
-function nearestInRange(track, px, py, i0, i1) {
-  const { x, y } = track;
-  let bestD2 = Infinity;
-  let bi = i0;
-  let bt = 0;
-  for (let i = i0; i <= i1; i++) {
+const BRANCH_TOLERANCE = 25; // m : deux branches de la trace à moins de cet écart sont « aussi proches »
+
+/**
+ * Projette une position sur la trace.
+ *
+ * Quand la trace passe plusieurs fois au même endroit (aller-retour par le
+ * même chemin, boucle qui se recroise, lacets serrés), plusieurs branches sont
+ * aussi proches l'une que l'autre de la position. On choisit alors :
+ *  1. la branche parcourue dans le sens du déplacement (course), si on le connaît ;
+ *  2. une branche dans la continuité de la dernière position connue sur la
+ *     trace (hint, en mètres depuis le départ), plutôt devant que derrière ;
+ *  3. à défaut de hint, la branche la plus proche de `prev` (dernière abscisse
+ *     connue, 0 au départ) : au départ d'une boucle, on est au début, pas à la fin.
+ *
+ * hint : abscisse récente et fiable, ou null si on est loin de la trace.
+ * course : cap du déplacement en degrés, ou null. prev : abscisse de repli.
+ */
+export function snap(track, lat, lon, hint, course = null, prev = 0) {
+  const [px, py] = track.proj.toXY(lat, lon);
+  if (!Number.isFinite(px) || !Number.isFinite(py)) {
+    return { i: 0, t: 0, s: 0, offset: Infinity, lat: track.points[0].lat, lon: track.points[0].lon };
+  }
+  const { x, y, dist } = track;
+  const last = track.n - 2;
+
+  // Distance de la position à chaque segment.
+  const off = new Float64Array(last + 1);
+  const ts = new Float64Array(last + 1);
+  let min = Infinity;
+  for (let i = 0; i <= last; i++) {
     const ax = x[i];
     const ay = y[i];
     const dx = x[i + 1] - ax;
@@ -127,14 +150,53 @@ function nearestInRange(track, px, py, i0, i1) {
     t = t < 0 ? 0 : t > 1 ? 1 : t;
     const ex = ax + t * dx - px;
     const ey = ay + t * dy - py;
-    const d2 = ex * ex + ey * ey;
-    if (d2 < bestD2) {
-      bestD2 = d2;
-      bi = i;
-      bt = t;
+    const d = Math.sqrt(ex * ex + ey * ey);
+    off[i] = d;
+    ts[i] = t;
+    if (d < min) min = d;
+  }
+
+  // Une candidate par branche : chaque creux de distance presque aussi proche que le meilleur.
+  const limit = min + BRANCH_TOLERANCE;
+  let cands = [];
+  for (let i = 0; i <= last; i++) {
+    if (off[i] > limit) continue;
+    if ((i === 0 || off[i] <= off[i - 1]) && (i === last || off[i] < off[i + 1])) {
+      cands.push({ i, t: ts[i], offset: off[i], s: dist[i] + ts[i] * (dist[i + 1] - dist[i]) });
     }
   }
-  return { i: bi, t: bt, offset: Math.sqrt(bestD2) };
+
+  // 1. Sens du déplacement.
+  if (course != null && cands.length > 1) {
+    const aligned = cands.filter((c) => {
+      const a = track.points[c.i];
+      const b = track.points[c.i + 1];
+      return Math.abs(angleDiff(bearing(a.lat, a.lon, b.lat, b.lon), course)) < 75;
+    });
+    if (aligned.length) cands = aligned;
+  }
+  // 2. Continuité avec la dernière position sur la trace.
+  if (hint != null && cands.length > 1) {
+    const near = cands.filter((c) => c.s >= hint - 150 && c.s <= hint + 400);
+    if (near.length) cands = near;
+  }
+  // 3. À distance presque égale, la branche qui prolonge le mieux le parcours.
+  const ref = hint ?? prev ?? 0;
+  let best = cands[0];
+  let bestScore = Infinity;
+  for (const c of cands) {
+    const score = c.offset + (c.s >= ref ? 0.02 : 0.3) * Math.abs(c.s - ref);
+    if (score < bestScore) {
+      bestScore = score;
+      best = c;
+    }
+  }
+
+  const { i, t, offset, s } = best;
+  const cx = x[i] + t * (x[i + 1] - x[i]);
+  const cy = y[i] + t * (y[i + 1] - y[i]);
+  const [slat, slon] = track.proj.toLatLon(cx, cy);
+  return { i, t, s, offset, lat: slat, lon: slon };
 }
 
 /** Indice du segment contenant l'abscisse s (recherche dichotomique). */
@@ -224,10 +286,10 @@ function simplify(track, tol) {
 
 /**
  * État de guidage complet pour une position GPS.
- * opts : { hint, heading, lookahead }
+ * opts : { hint, course, prev, lookahead } (voir snap)
  */
 export function progress(track, lat, lon, opts = {}) {
-  const sn = snap(track, lat, lon, opts.hint ?? null);
+  const sn = snap(track, lat, lon, opts.hint ?? null, opts.course ?? null, opts.prev ?? 0);
   const here = at(track, sn.s);
   const remaining = track.total - sn.s;
 

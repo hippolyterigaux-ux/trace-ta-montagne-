@@ -2,8 +2,8 @@
 
 import { distance, bearing, angleDiff, cardinal, circleRing } from './geo.js';
 import { parseGpx, buildGpx } from './gpx.js';
-import { buildTrack, reversePoints, progress, estimateTime, geoidHeight, at } from './nav.js';
-import { BASEMAPS, OVERLAYS, RELIEF, HILLSHADE, aroundPlan, offlinePlan, downloadTiles, cacheStats, clearTiles } from './maps.js';
+import { buildTrack, reversePoints, progress, estimateTime, geoidHeight, at, courseFrom } from './nav.js';
+import { BASEMAPS, OVERLAYS, RELIEF, HILLSHADE, mapTiles, installTileProtocol, aroundPlan, areaPlan, countMissing, planMb, offlinePlan, downloadTiles, cacheStats, clearTiles } from './maps.js';
 import { store } from './store.js';
 import { loadMassif, massifGeojson, routesGeojson, search, frDate, conditionText, PLACE_TYPES } from './explore.js';
 import { speak, beep, vibrate, unlockAudio, setVoiceEnabled, sayDistance } from './voice.js';
@@ -19,6 +19,7 @@ const DEFAULTS = {
   overlays: ['ign-pentes', 'ombrage'],
   routes: true, // itinéraires Camptocamp affichés sur la carte
   preload: true, // précharge la carte autour de la vue pour un zoom fluide
+  massifZoom: 14, // niveau de détail du téléchargement de tout le massif
   threshold: 50, // m : écart à partir duquel on est « hors trace »
   voice: true,
   turns: true,
@@ -74,6 +75,8 @@ const state = {
   arrived: false,
   said: new Set(), // annonces déjà faites (virages, points de passage)
   lastStatus: 0,
+  trail: [], // dernières positions, pour le sens du déplacement
+  course: null, // sens réel du déplacement (degrés) ou null
   rec: [], // parcours enregistré
   recStart: 0,
   watchId: null,
@@ -94,16 +97,16 @@ function rasterStyle() {
     // « Vue de loin » : les mêmes tuiles limitées au niveau 10. Peu nombreuses,
     // elles restent chargées sous la carte détaillée ; quand on dézoome, on les
     // voit tout de suite (un peu floues) au lieu d'un fond vide.
-    style.sources[`${b.id}-loin`] = { type: 'raster', tiles: [b.url], tileSize: 256, maxzoom: FAR_ZOOM };
+    style.sources[`${b.id}-loin`] = { type: 'raster', tiles: [mapTiles(b)], tileSize: 256, maxzoom: FAR_ZOOM };
     style.layers.push({ id: `${b.id}-loin`, type: 'raster', source: `${b.id}-loin`, layout: { visibility }, paint: { 'raster-fade-duration': 0 } });
-    style.sources[b.id] = { type: 'raster', tiles: [b.url], tileSize: 256, maxzoom: b.maxzoom, attribution: b.attribution };
+    style.sources[b.id] = { type: 'raster', tiles: [mapTiles(b)], tileSize: 256, maxzoom: b.maxzoom, attribution: b.attribution };
     // En dessous du zoom 9, la vue de loin est déjà à pleine résolution.
     style.layers.push({ id: b.id, type: 'raster', source: b.id, minzoom: FAR_ZOOM - 1, layout: { visibility } });
   }
   // Ombrage : une source d'altitudes distincte de celle de la vue 3D, comme
   // le recommande la bibliothèque (les tuiles, elles, sont les mêmes).
   style.sources.ombrage = {
-    type: 'raster-dem', tiles: [RELIEF.url], tileSize: 256, maxzoom: RELIEF.maxzoom,
+    type: 'raster-dem', tiles: [mapTiles(RELIEF)], tileSize: 256, maxzoom: RELIEF.maxzoom,
     encoding: 'terrarium', attribution: RELIEF.attribution,
   };
   style.layers.push({
@@ -117,7 +120,7 @@ function rasterStyle() {
     layout: { visibility: settings.overlays.includes(HILLSHADE.id) ? 'visible' : 'none' },
   });
   for (const o of OVERLAYS) {
-    style.sources[o.id] = { type: 'raster', tiles: [o.url], tileSize: 256, maxzoom: o.maxzoom, attribution: o.attribution };
+    style.sources[o.id] = { type: 'raster', tiles: [mapTiles(o)], tileSize: 256, maxzoom: o.maxzoom, attribution: o.attribution };
     style.layers.push({
       id: o.id, type: 'raster', source: o.id,
       paint: { 'raster-opacity': o.opacity },
@@ -125,7 +128,7 @@ function rasterStyle() {
     });
   }
   style.sources.relief = {
-    type: 'raster-dem', tiles: [RELIEF.url], tileSize: 256, maxzoom: RELIEF.maxzoom,
+    type: 'raster-dem', tiles: [mapTiles(RELIEF)], tileSize: 256, maxzoom: RELIEF.maxzoom,
     encoding: 'terrarium', attribution: RELIEF.attribution,
   };
   style.sky = {
@@ -135,11 +138,30 @@ function rasterStyle() {
   return style;
 }
 
+// Sans réseau, une zone jamais vue ni téléchargée reste vide : on le dit,
+// plutôt que de laisser croire à une panne.
+let lastMissing = 0;
+installTileProtocol(maplibregl, () => {
+  if (navigator.onLine || Date.now() - lastMissing < 180e3) return;
+  lastMissing = Date.now();
+  toast('Pas de réseau : cette partie de la carte n\'est pas enregistrée dans le téléphone.', 6000);
+});
+
+// On rouvre l'appli là où on l'a laissée.
+function lastView() {
+  try {
+    const v = JSON.parse(localStorage.getItem('vue'));
+    if (v && Number.isFinite(v.lon) && Number.isFinite(v.lat) && Number.isFinite(v.z)) return v;
+  } catch {}
+  return { lon: 6.87, lat: 44.72, z: 10.5 }; // Queyras
+}
+const startView = lastView();
+
 const map = new maplibregl.Map({
   container: 'map',
   style: rasterStyle(),
-  center: [6.87, 44.72], // Queyras
-  zoom: 10.5,
+  center: [startView.lon, startView.lat],
+  zoom: startView.z,
   minZoom: 5,
   maxZoom: 18,
   maxPitch: 0,
@@ -303,6 +325,8 @@ async function setTrack(meta, { fit = true, save = true } = {}) {
   state.meta = meta;
   state.track = meta ? buildTrack(meta.points, meta.waypoints) : null;
   state.hint = null;
+  state.lastS = 0;
+  state.backFrom = null;
   state.prog = null;
   state.reached = false;
   state.off = false;
@@ -427,6 +451,12 @@ function onPosition(p) {
     }
   }
 
+  // Dernières positions, pour connaître le sens réel du déplacement (jamais la
+  // boussole) : il sert quand la trace repasse au même endroit.
+  state.trail.push({ lat: pos.lat, lon: pos.lon, t: pos.t });
+  while (state.trail.length > 60 || pos.t - state.trail[0].t > 180000) state.trail.shift();
+  state.course = courseFrom(state.trail, pos.acc || 0);
+
   state.pos = pos;
   drawMe();
   if (state.navigating) {
@@ -504,6 +534,14 @@ setInterval(() => {
 
 // ----------------------------------------------------------------- Guidage
 
+// Trace du guidage en cours, pour le reprendre après une extinction : heure
+// et distance déjà parcourue sur la trace.
+function saveNavState() {
+  try {
+    localStorage.setItem('guidage', JSON.stringify({ t: Date.now(), s: Math.round(state.lastS || 0) }));
+  } catch {}
+}
+
 async function startNav() {
   if (!state.track) return;
   unlockAudio();
@@ -515,7 +553,10 @@ async function startNav() {
   } catch {}
 
   state.navigating = true;
+  saveNavState();
   state.hint = null;
+  state.lastS = 0;
+  state.backFrom = null;
   state.reached = false;
   state.off = false;
   state.offCount = 0;
@@ -551,6 +592,9 @@ async function startNav() {
 
 function stopNav() {
   state.navigating = false;
+  try {
+    localStorage.removeItem('guidage');
+  } catch {}
   state.off = false;
   document.body.classList.remove('navigating');
   showExplore();
@@ -575,10 +619,32 @@ function guide() {
   const pos = state.pos;
   if (!tr || !pos) return;
   const thr = settings.threshold;
-  const pr = progress(tr, pos.lat, pos.lon, { hint: state.hint, lookahead: 60 });
+  const now = Date.now();
+  const prev = state.lastS ?? 0;
+  // D'abord la continuité : on avance le long de la trace depuis la dernière position.
+  let pr = progress(tr, pos.lat, pos.lon, { hint: state.hint, prev, lookahead: 60 });
+  // Puis le sens de marche. S'il désigne une autre branche de la trace (demi-tour
+  // sur un aller-retour, descente par la trace de montée…), on n'y bascule que si
+  // on a réellement reculé d'au moins 40 m sur la branche suivie jusque-là.
+  if (state.course != null) {
+    const alt = progress(tr, pos.lat, pos.lon, { hint: state.hint, course: state.course, prev, lookahead: 60 });
+    if (Math.abs(alt.s - pr.s) > 40) {
+      if (state.backFrom == null) state.backFrom = prev;
+      if (state.backFrom - pr.s >= 40) {
+        pr = alt;
+        state.backFrom = null;
+      }
+    } else {
+      state.backFrom = null;
+    }
+  }
   state.prog = pr;
   state.hint = pr.offset < Math.max(150, thr * 2) ? pr.s : null;
-  const now = Date.now();
+  if (state.hint != null) state.lastS = pr.s;
+  if (now - (guide.lastSave || 0) > 20000) {
+    guide.lastSave = now;
+    saveNavState();
+  }
 
   // --- Sur la trace / hors trace ---
   const sure = pr.offset > (pos.acc || 0); // l'écart dépasse l'incertitude du GPS
@@ -793,6 +859,12 @@ function render() {
     $('ready-down').textContent = tr.hasEle ? fmtM(tr.totalDown) : '–';
     $('ready-time').textContent = fmtDur(estimateTime(tr.total, tr.totalUp, tr.totalDown, speeds()));
     $('profile-ready').hidden = !tr.hasEle;
+    if (state.checkedFor !== tr) {
+      state.checkedFor = tr;
+      $('ready-offline').textContent = '';
+      checkOffline();
+      setTimeout(preloadBase, 3000);
+    }
     if (tr.hasEle) drawProfile($('profile-ready'), null);
   }
   if (state.navigating) {
@@ -987,6 +1059,7 @@ function renderLayers() {
     btn.onclick = () => {
       settings.basemap = b.id;
       saveSettings();
+      layersChanged();
       for (const x of BASEMAPS) {
         const v = x.id === b.id ? 'visible' : 'none';
         map.setLayoutProperty(x.id, 'visibility', v);
@@ -1018,6 +1091,7 @@ function renderLayers() {
     btn.onclick = () => {
       settings.overlays = on ? settings.overlays.filter((x) => x !== o.id) : [...settings.overlays, o.id];
       saveSettings();
+      layersChanged();
       map.setLayoutProperty(o.id, 'visibility', on ? 'none' : 'visible');
       renderLayers();
     };
@@ -1053,6 +1127,12 @@ async function preloadAround() {
   } catch {}
 }
 map.on('moveend', schedulePreload);
+map.on('moveend', () => {
+  const c = map.getCenter();
+  try {
+    localStorage.setItem('vue', JSON.stringify({ lon: +c.lng.toFixed(5), lat: +c.lat.toFixed(5), z: +map.getZoom().toFixed(2) }));
+  } catch {}
+});
 mapReady.then(schedulePreload);
 
 // Hors-ligne
@@ -1062,16 +1142,39 @@ function activeLayers() {
   return [BASEMAPS.find((b) => b.id === settings.basemap), ...OVERLAYS.filter((o) => settings.overlays.includes(o.id)), RELIEF];
 }
 function offJobs() {
-  return offlinePlan(state.track.points, activeLayers(), settings.buffer, settings.offlineZoom);
+  // Autour de la trace, un large cadre en vue lointaine : en dézoomant très
+  // loin, la carte ne montre jamais de zone vide.
+  return [...frameJobs(trackBox()), ...offlinePlan(state.track.points, activeLayers(), settings.buffer, settings.offlineZoom)];
+}
+// Rectangle [ouest, sud, est, nord] qui contient la trace.
+function trackBox() {
+  let west = 180, south = 90, east = -180, north = -90;
+  for (const p of state.track.points) {
+    west = Math.min(west, p.lon);
+    east = Math.max(east, p.lon);
+    south = Math.min(south, p.lat);
+    north = Math.max(north, p.lat);
+  }
+  return [west, south, east, north];
+}
+// Large cadre en vue lointaine autour d'un rectangle.
+function frameJobs([west, south, east, north]) {
+  const basemap = BASEMAPS.find((b) => b.id === settings.basemap);
+  return [
+    ...areaPlan([west - 1.2, south - 1.2, east + 1.2, north + 1.2], [basemap], 5, 9),
+    ...areaPlan([west - 0.5, south - 0.5, east + 0.5, north + 0.5], [basemap], 10, 10),
+  ];
 }
 const MAX_TILES = 12000;
+const OFFLINE_FAR_ZOOM = 8;
 async function renderOffline() {
+  $('off-ios').hidden = !(isIOS && !isStandalone);
   $('off-buffer').value = settings.buffer;
   $('off-zoom').value = settings.offlineZoom;
   if (state.track) {
     const jobs = offJobs();
     const n = jobs.length;
-    const mb = Math.max(1, Math.round(jobs.reduce((sum, j) => sum + (j.layer.avgKb ?? 28), 0) / 1024));
+    const mb = planMb(jobs);
     const names = activeLayers().map((l) => l.name).join(' + ');
     $('off-estimate').textContent =
       n > MAX_TILES
@@ -1079,8 +1182,17 @@ async function renderOffline() {
         : `${names} : ${n} morceaux de carte, environ ${mb} Mo.`;
     $('off-go').disabled = n > MAX_TILES || !!offAbort;
   } else {
-    $('off-estimate').textContent = "Charge d'abord une trace.";
+    $('off-estimate').textContent = "Charge d'abord une trace ou choisis un itinéraire.";
     $('off-go').disabled = true;
+  }
+  $('off-massif-zoom').value = settings.massifZoom;
+  if (massif) {
+    const jobs = massifJobs();
+    const mb = planMb(jobs);
+    $('off-massif-estimate').textContent = `Tout le ${massif.massif} : ${jobs.length} morceaux de carte, environ ${mb} Mo. Plusieurs minutes en wifi.`;
+    $('off-massif').disabled = !!offAbort;
+  } else {
+    $('off-massif').disabled = true;
   }
   const st = await cacheStats();
   $('off-cache').textContent =
@@ -1089,7 +1201,99 @@ async function renderOffline() {
       : `${st.tiles} morceaux de carte enregistrés` + (st.bytes != null ? ` (${Math.round(st.bytes / 1048576)} Mo utilisés).` : '.');
 }
 
-async function runOffline() {
+// Rectangle du massif élargi de `margin` degrés.
+function massifBox(margin) {
+  const [w, s, e, n] = massif.bbox;
+  return [w - margin, s - margin, e + margin, n + margin];
+}
+function massifJobs() {
+  return areaPlan(massifBox(0.03), activeLayers(), OFFLINE_FAR_ZOOM, settings.massifZoom);
+}
+
+// Fond général : tout le massif jusqu'au niveau 12 (sans les pentes, lourdes et
+// peu lisibles de loin) et ses alentours en vue lointaine. Téléchargé une fois, en arrière-plan, pour qu'aucune zone du
+// massif ne reste vide, même sans réseau et sans trace chargée.
+let baseAbort = null;
+function baseJobs() {
+  const basemap = BASEMAPS.find((b) => b.id === settings.basemap);
+  return [
+    ...frameJobs(massif.bbox),
+    // Le même cadre autour de la trace chargée, où qu'elle soit.
+    ...(state.track ? frameJobs(trackBox()) : []),
+    ...areaPlan(massifBox(0.05), [basemap], 11, 12),
+    ...areaPlan(massifBox(0.05), [RELIEF], OFFLINE_FAR_ZOOM, 11),
+  ];
+}
+async function preloadBase() {
+  if (!massif || !settings.preload || !navigator.onLine || navigator.connection?.saveData || !('caches' in window)) return;
+  if (offAbort || baseAbort) return;
+  const key = `${massif.massif}|${settings.basemap}|${state.track ? trackBox().map((v) => v.toFixed(1)).join() : ''}`;
+  if (localStorage.getItem('fond') === key) return;
+  baseAbort = new AbortController();
+  const res = await downloadTiles(baseJobs(), () => {}, baseAbort.signal).catch(() => null);
+  baseAbort = null;
+  if (res && !res.aborted && res.failed === 0) {
+    try {
+      localStorage.setItem('fond', key);
+    } catch {}
+    checkOffline();
+  }
+}
+
+// Les calques affichés ont changé : la carte à garder n'est plus la même.
+let layersTimer = 0;
+function layersChanged() {
+  clearTimeout(layersTimer);
+  layersTimer = setTimeout(() => {
+    checkOffline();
+    preloadBase();
+  }, 1500);
+}
+
+// Contrôle « prêt sans réseau » : on vérifie dans le téléphone, pièce par
+// pièce, que l'appli, la trace et la carte autour de la trace y sont bien.
+let checkSeq = 0;
+async function checkOffline() {
+  const el = $('ready-offline');
+  if (!state.track) {
+    el.textContent = '';
+    return;
+  }
+  const seq = ++checkSeq;
+  const jobs = offJobs();
+  const [missing, appReady, saved] = await Promise.all([countMissing(jobs), showOfflineState(), store.get('trace')]);
+  if (seq !== checkSeq) return;
+  const total = jobs.length;
+  // Il ne manque presque rien et il y a du réseau : on complète tout seul, une fois.
+  if (missing > 0 && missing <= 80 && navigator.onLine && !offAbort && state.fixedFor !== state.track) {
+    state.fixedFor = state.track;
+    await downloadTiles(jobs, () => {}).catch(() => {});
+    if (seq === checkSeq) checkOffline();
+    return;
+  }
+  let text;
+  let ok = false;
+  if (!appReady) text = "⚠ Appli pas encore enregistrée dans le téléphone : garde-la ouverte quelques secondes avec du réseau.";
+  else if (!saved) text = "⚠ La trace n'a pas pu être enregistrée dans le téléphone.";
+  else if (missing === total) text = '⚠ Carte pas encore téléchargée pour cette trace. Touche « Carte hors-ligne » avant de partir.';
+  else if (missing > 0) text = `⚠ Carte incomplète : il manque ${missing} morceaux sur ${total}. Relance « Carte hors-ligne ».`;
+  else {
+    ok = true;
+    text = `✓ Prêt sans réseau : appli, trace et carte vérifiées dans le téléphone (${total} morceaux).`;
+  }
+  if (ok && isIOS && !isStandalone) {
+    // Sur iPhone, l'appli installée ne voit pas ce que Safari a enregistré.
+    ok = false;
+    text = "⚠ Carte enregistrée dans Safari seulement. Installe l'appli (« Télécharger l'appli ») et refais ce téléchargement depuis son icône : sur iPhone, l'appli installée ne voit pas les cartes de Safari.";
+  }
+  el.textContent = text;
+  el.classList.toggle('ok', ok);
+  state.offlineOk = ok;
+}
+
+async function runOffline(jobs = offJobs(), what = 'la carte autour de la trace') {
+  if (baseAbort) baseAbort.abort();
+  preAbort?.abort();
   if (!('caches' in window)) {
     toast("Ce navigateur ne permet pas d'enregistrer les cartes.");
     return;
@@ -1097,7 +1301,6 @@ async function runOffline() {
   try {
     navigator.storage?.persist?.();
   } catch {}
-  const jobs = offJobs();
   offAbort = new AbortController();
   $('off-progress').hidden = false;
   $('off-cancel').hidden = false;
@@ -1117,7 +1320,8 @@ async function runOffline() {
   );
   offAbort = null;
   $('off-cancel').hidden = true;
-  if (res.aborted) $('off-status').textContent = 'Téléchargement annulé. Ce qui est déjà récupéré est conservé.';
+  if (res.full) $('off-status').textContent = "Plus de place dans le téléphone : le téléchargement s'est arrêté. Libère de l'espace, puis relance.";
+  else if (res.aborted) $('off-status').textContent = 'Téléchargement annulé. Ce qui est déjà récupéré est conservé.';
   else if (res.failed > 0) {
     $('off-status').textContent =
       res.failed === res.total
@@ -1125,9 +1329,11 @@ async function runOffline() {
         : `Terminé, mais ${res.failed} morceaux sur ${res.total} n'ont pas pu être téléchargés. Relance pour compléter.`;
   } else {
     $('off-bar').style.width = '100%';
-    $('off-status').textContent = `Terminé : la carte autour de la trace est disponible sans réseau.`;
+    $('off-status').textContent = `Terminé : ${what} est disponible sans réseau.`;
   }
   renderOffline();
+  checkOffline();
+  setTimeout(preloadBase, 2000); // le fond général, interrompu par ce téléchargement, reprend
 }
 
 $('off-buffer').onchange = (e) => {
@@ -1140,7 +1346,13 @@ $('off-zoom').onchange = (e) => {
   saveSettings();
   renderOffline();
 };
-$('off-go').onclick = runOffline;
+$('off-go').onclick = () => runOffline();
+$('off-massif').onclick = () => runOffline(massifJobs(), 'la carte de tout le massif');
+$('off-massif-zoom').onchange = (e) => {
+  settings.massifZoom = +e.target.value;
+  saveSettings();
+  renderOffline();
+};
 $('off-cancel').onclick = () => offAbort?.abort();
 
 // Effacement en deux appuis (les boîtes de confirmation du navigateur ne
@@ -1426,6 +1638,8 @@ loadMassif('donnees/queyras.json').then((m) => {
   setSource('c2c-lignes', geo.lines);
   setSource('c2c-lieux', geo.points);
   showExplore();
+  // Une fois la carte affichée, on met tout le massif en réserve.
+  mapReady.then(() => setTimeout(preloadBase, 4000));
 });
 
 // ------------------------------------------------------------ Installation
@@ -1571,6 +1785,26 @@ render();
   const saved = await store.get('trace');
   if (saved?.points?.length >= 2) await setTrack(saved, { save: false });
 
+  // Le guidage était en cours quand l'appli a été fermée (téléphone éteint,
+  // batterie vide, appli arrêtée par le système) : on le reprend tout seul.
+  let resume = null;
+  try {
+    resume = JSON.parse(localStorage.getItem('guidage'));
+  } catch {}
+  if (state.track && resume?.t && Date.now() - resume.t < 24 * 3600e3) {
+    await startNav();
+    // On repart de l'endroit déjà atteint : sur un aller-retour, cela évite de
+    // confondre la descente avec la montée.
+    state.lastS = Math.min(state.track.total, Math.max(0, resume.s || 0));
+    toast('Guidage repris. Touche l\'écran pour réactiver la voix.', 7000);
+    // La voix, la boussole et l'écran allumé demandent un geste de l'utilisateur.
+    document.addEventListener('pointerdown', () => {
+      unlockAudio();
+      startCompass();
+      requestWakeLock();
+    }, { once: true });
+  }
+
   // Si la localisation est déjà autorisée, on affiche la position tout de suite.
   try {
     const perm = await navigator.permissions?.query({ name: 'geolocation' });
@@ -1578,8 +1812,49 @@ render();
   } catch {}
 })();
 
+// ------------------------------------------------------------- Sans réseau
+
+// L'appli elle-même est gardée dans le téléphone par le service worker.
+async function showOfflineState() {
+  const el = $('offline-state');
+  let version = '';
+  try {
+    const versions = (await caches.keys()).filter((k) => /^appli-v\d+$/.test(k)).map((k) => +k.slice(7));
+    if (versions.length) version = `v${Math.max(...versions)}`;
+  } catch {}
+  const ready = !!version && !!navigator.serviceWorker?.controller;
+  el.textContent = ready
+    ? `✓ Appli enregistrée dans le téléphone : elle s'ouvre sans réseau. Version ${version.replace('v', '')}.`
+    : 'Appli pas encore enregistrée dans le téléphone : garde-la ouverte quelques secondes avec du réseau.';
+  el.classList.toggle('ok', ready);
+  return ready;
+}
+
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const sw = navigator.serviceWorker;
+  const hadController = !!sw.controller;
+  sw.register('sw.js').catch(() => {});
+  sw.addEventListener('controllerchange', async () => {
+    if (!hadController) {
+      // Première installation : l'appli vient d'être enregistrée dans le téléphone.
+      if (await showOfflineState()) toast('Appli prête : elle s\'ouvrira aussi sans réseau.', 6000);
+      checkOffline();
+      navigator.storage?.persist?.().catch(() => {});
+      return;
+    }
+    // Une mise à jour vient d'être installée. On l'applique tout de suite, sauf
+    // en plein guidage ou enregistrement, où on ne recharge jamais la page.
+    if (state.navigating || state.rec.length || sessionStorage.getItem('maj')) {
+      toast('Mise à jour installée : elle s\'appliquera à la prochaine ouverture.', 6000);
+      return;
+    }
+    sessionStorage.setItem('maj', '1');
+    location.reload();
+  });
+  sw.ready.then(() => (state.track ? checkOffline() : showOfflineState()));
+  navigator.storage?.persist?.().catch(() => {});
+} else {
+  showOfflineState();
 }
 
 // Accès aux fonctions internes pour les tests automatiques.

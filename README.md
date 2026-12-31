@@ -13,14 +13,19 @@ Application web installable (PWA) de guidage GPS sur trace GPX, pensée pour le 
 ## Installation sur le téléphone
 
 1. Ouvrir l'adresse du site dans Safari (iPhone) ou Chrome (Android).
-2. iPhone : bouton Partager, puis « Sur l'écran d'accueil ». Android : menu ⋮, puis « Installer l'application ».
-3. Lancer l'application depuis son icône et autoriser la localisation.
+2. iPhone : bouton Partager, puis « Sur l'écran d'accueil ». Android : menu ⋮, puis « Installer l'application ». Le bouton « Télécharger l'appli » de l'application rappelle ces étapes.
+3. Lancer l'application depuis son icône, avec du réseau, et autoriser la localisation. Attendre le message « Appli prête ».
+
+Sur iPhone, l'application installée et Safari ne partagent pas leurs données : les cartes doivent être téléchargées depuis l'application installée (son icône), pas depuis Safari.
 
 ## Avant chaque sortie (avec du réseau)
 
-1. Charger la trace GPX.
+1. Charger la trace GPX ou choisir un itinéraire sur la carte.
 2. Choisir le fond de carte et les calques voulus.
-3. « Carte hors-ligne » puis « Télécharger ».
+3. « Carte hors-ligne » puis « Télécharger ». Pour garder une carte partout, y compris loin de la trace : « Télécharger tout le massif ».
+4. Vérifier la ligne verte « ✓ Prêt sans réseau » sous la trace : l'application a contrôlé dans le téléphone que l'appli, la trace et chaque morceau de carte y sont.
+
+Ensuite tout fonctionne sans réseau, y compris après avoir éteint et rallumé le téléphone. Si le guidage était en cours, il reprend tout seul à la réouverture.
 
 ## Limites à connaître
 

@@ -1,9 +1,7 @@
 // Service worker : rend l'application et les cartes disponibles sans réseau.
 
-const VERSION = 'v5';
+const VERSION = 'v6';
 const SHELL_CACHE = `appli-${VERSION}`;
-const TILE_CACHE = 'tuiles-v1'; // doit rester identique à js/maps.js
-const TILE_HOSTS = ['data.geopf.fr', 'tile.opentopomap.org', 'wmts.geo.admin.ch', 's3.amazonaws.com'];
 
 const SHELL = [
   './',
@@ -52,44 +50,29 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-
-  if (TILE_HOSTS.includes(url.hostname)) {
-    event.respondWith(tile(req));
-    return;
-  }
-  if (url.origin === self.location.origin) {
-    event.respondWith(shell(req));
-  }
+  // Les tuiles de carte sont gardées par la page elle-même (js/maps.js).
+  if (new URL(req.url).origin === self.location.origin) event.respondWith(shell(req));
 });
 
-// Tuiles : le cache d'abord (rapide et économe en batterie), sinon le réseau.
-async function tile(req) {
-  const cache = await caches.open(TILE_CACHE);
-  const hit = await cache.match(req.url);
-  if (hit) return hit;
-  const res = await fetch(req);
-  if (res.ok) cache.put(req.url, res.clone()).catch(() => {});
-  return res;
+// Application : toujours depuis le téléphone, pour s'ouvrir tout de suite même
+// sans réseau ou avec un réseau très faible. Les mises à jour arrivent par une
+// nouvelle version de ce fichier, qui enregistre d'un bloc tous les fichiers.
+// Une ancienne version encore en train de répondre peut recréer son dossier
+// après la mise à jour : on refait le ménage à chaque ouverture de l'appli.
+async function cleanup() {
+  const keys = await caches.keys();
+  await Promise.all(keys.filter((k) => k.startsWith('appli-') && k !== SHELL_CACHE).map((k) => caches.delete(k)));
 }
 
-// Application : le réseau d'abord pour recevoir les mises à jour, le cache
-// si le réseau ne répond pas (ou pas assez vite).
 async function shell(req) {
+  if (req.mode === 'navigate') setTimeout(() => cleanup().catch(() => {}), 8000);
   const cache = await caches.open(SHELL_CACHE);
   const cached = await cache.match(req, { ignoreSearch: true });
-  const network = fetch(req)
-    .then((res) => {
-      if (res.ok) cache.put(req, res.clone()).catch(() => {});
-      return res;
-    })
-    .catch(() => null);
-  if (!cached) {
-    const res = await network;
-    if (res) return res;
+  if (cached) return cached;
+  try {
+    return await fetch(req);
+  } catch {
     if (req.mode === 'navigate') return (await cache.match('index.html')) || Response.error();
     return Response.error();
   }
-  const fast = await Promise.race([network, new Promise((ok) => setTimeout(() => ok(null), 2500))]);
-  return fast && fast.ok ? fast : cached;
 }

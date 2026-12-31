@@ -95,6 +95,7 @@
       <div><b id="ready-time">–</b><span>Durée estimée</span></div>
     </div>
     <canvas class="profile" id="profile-ready"></canvas>
+    <p class="offline-check" id="ready-offline"></p>
     <div class="row">
       <button class="secondary" data-action="offline">Carte hors-ligne</button>
       <button class="primary" data-action="start">Démarrer</button>
@@ -134,11 +135,12 @@
     <button class="item" data-action="search">Chercher un itinéraire<small>Sommet, col ou itinéraire Camptocamp du Queyras</small></button>
     <button class="item" data-action="load">Charger une trace GPX<small>Depuis les fichiers du téléphone</small></button>
     <button class="item" data-action="reverse" data-needs-track>Inverser le sens de la trace<small>Pour la parcourir dans l'autre sens</small></button>
-    <button class="item" data-action="offline" data-needs-track>Carte hors-ligne<small>Télécharger la carte autour de la trace</small></button>
+    <button class="item" data-action="offline">Carte hors-ligne<small>Télécharger la carte autour de la trace ou de tout le massif</small></button>
     <button class="item" data-action="position">Ma position<small>Coordonnées à donner aux secours</small></button>
     <button class="item" data-action="export" id="item-export">Exporter mon parcours<small id="export-info">Aucun parcours enregistré</small></button>
     <button class="item" data-action="settings">Réglages<small>Alertes, voix, vitesses</small></button>
     <button class="item" data-action="unload" data-needs-track>Retirer la trace</button>
+    <p class="note state" id="offline-state"></p>
     <p class="note">Une application ne remplace ni la carte, ni l'altimètre, ni le jugement sur le terrain. Garde la batterie au chaud.</p>
   </div>
 </div>
@@ -158,11 +160,13 @@
         en bas de l'écran dans Safari.</li>
       <li>Fais défiler la liste et choisis <b>« Sur l'écran d'accueil »</b>.</li>
       <li>Touche <b>Ajouter</b>, en haut à droite.</li>
+      <li>Ouvre l'appli par sa nouvelle icône <b>une première fois avec du réseau</b>, jusqu'au message « Appli prête ». Ensuite elle s'ouvre sans réseau.</li>
     </ol>
     <ol class="steps" id="install-other" hidden>
       <li>Ouvre le <b>menu du navigateur</b> (les trois points).</li>
       <li>Choisis <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>.</li>
       <li>Confirme avec <b>Installer</b>.</li>
+      <li>Ouvre l'appli par sa nouvelle icône <b>une première fois avec du réseau</b>, jusqu'au message « Appli prête ». Ensuite elle s'ouvre sans réseau.</li>
     </ol>
     <p class="note">Sur iPhone, seul Safari propose « Sur l'écran d'accueil ». Si tu ne le vois pas, ouvre cette page dans Safari.</p>
     <p class="coords small" id="install-url"></p>
@@ -193,6 +197,7 @@
 <div class="sheet" id="sheet-offline" hidden>
   <div class="sheet-body">
     <header><h2>Carte hors-ligne</h2><button class="close" data-close aria-label="Fermer">×</button></header>
+    <p class="offline-check" id="off-ios" hidden>⚠ Tu es dans Safari. Sur iPhone, installe d'abord l'appli (menu, « Télécharger l'appli ») et télécharge les cartes depuis son icône : l'appli installée ne voit pas les cartes enregistrées dans Safari.</p>
     <p>Télécharge la carte autour de la trace pour l'avoir sans réseau. À faire en wifi avant de partir. Le fond de carte et les calques affichés sont ceux qui seront téléchargés, avec le relief pour la vue 3D.</p>
     <label class="field">Largeur de chaque côté de la trace
       <select id="off-buffer">
@@ -217,6 +222,16 @@
       <button class="secondary" id="off-cancel" hidden>Annuler</button>
       <button class="primary" id="off-go">Télécharger</button>
     </div>
+    <h3>Tout le massif</h3>
+    <p class="note">Pour garder une carte détaillée partout, même loin de la trace : changement d'itinéraire, repli, mauvais temps. Pour alléger, retire d'abord le calque des pentes.</p>
+    <label class="field">Niveau de détail
+      <select id="off-massif-zoom">
+        <option value="14">Bon (recommandé)</option>
+        <option value="15">Très détaillé (très lourd)</option>
+      </select>
+    </label>
+    <p id="off-massif-estimate" class="estimate"></p>
+    <button class="secondary" id="off-massif">Télécharger tout le massif</button>
     <h3>Cartes enregistrées</h3>
     <p id="off-cache"></p>
     <button class="secondary" id="off-clear">Effacer les cartes enregistrées</button>
@@ -266,7 +281,7 @@
       </select>
     </label>
     <label class="check"><input type="checkbox" id="set-preload"> Précharger la carte autour de moi</label>
-    <p class="note">Rend le zoom plus fluide, surtout en 3D. Consomme quelques Mo de données quand tu explores une nouvelle zone.</p>
+    <p class="note">Garde une vue générale de tout le massif (environ 20 Mo, une seule fois) et rend le zoom plus fluide, surtout en 3D. Quelques Mo de plus quand tu explores une nouvelle zone.</p>
     <h3>Estimation de la durée</h3>
     <label class="field">Vitesse de montée
       <select id="set-up">

@@ -238,7 +238,14 @@ input.text {
 }
 input.text::placeholder { color: var(--muted); }
 
+/* --- Contrôle sans réseau --- */
+.offline-check { margin: 10px 0 2px; font-size: 15px; line-height: 1.4; color: #ffd08a; }
+.offline-check:empty { display: none; }
+.offline-check.ok { color: #9be3b0; }
+
 /* --- Installation --- */
+.note.state { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bg2); color: var(--text); }
+.note.state.ok { color: #9be3b0; }
 button.wide { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 10px; }
 button.wide svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .install-head { display: flex; align-items: center; gap: 14px; margin: 6px 0 4px; }
