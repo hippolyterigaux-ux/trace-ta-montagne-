@@ -124,6 +124,24 @@ Avec Caddy devant, mettez `PROXY=1` (déjà fait dans le fichier systemd ci-dess
 `HOST=127.0.0.1` : le serveur n'est alors joignable que par Caddy.
 Sans proxy devant, ne mettez **pas** `PROXY=1`.
 
+### Le serveur héberge déjà d'autres sites
+
+Si un autre programme tient déjà les ports 80 et 443 (Traefik, nginx, Coolify, Dokploy…),
+`installer.sh` ne l'arrête pas et n'installe pas Caddy : il lance seulement le service et dit qui
+tient les ports. Il reste à ajouter **dans ce programme** une règle qui envoie
+`https://<domaine>` vers `http://127.0.0.1:8787`, avec un certificat valide (Let's Encrypt) :
+sans HTTPS reconnu, l'appli ne peut ni se localiser ni s'installer sur l'écran d'accueil.
+
+Si ce programme tourne dans Docker, il ne voit pas le `127.0.0.1` du serveur. Relancez alors
+l'installation avec l'adresse du pont Docker (`ip -4 addr show docker0`, souvent `172.17.0.1`) :
+
+```sh
+curl -fsSL …/installer.sh | sudo HOTE=172.17.0.1 DOMAINE=mon-serveur.exemple.fr bash
+```
+
+Cette adresse n'est pas joignable depuis Internet. Ne mettez jamais `0.0.0.0` : avec `PROXY=1`,
+le service ferait confiance aux en-têtes de n'importe quel visiteur.
+
 N'activez pas le journal des visites de Caddy (directive `log`) : les adresses des photos peuvent
 contenir le jeton de connexion du membre.
 

@@ -21,6 +21,9 @@ BRANCHE="${BRANCHE:-potes}"
 NOM="${NOM:-Les potes}"
 DOMAINE="${DOMAINE:-}"
 PORT="${PORT:-8787}"
+# Adresse d'écoute du service. 127.0.0.1 suffit sauf si le programme qui tient déjà les ports
+# 80/443 tourne dans Docker : donner alors l'adresse du pont Docker (souvent 172.17.0.1).
+HOTE="${HOTE:-127.0.0.1}"
 RACINE="${RACINE:-}"            # pour les essais : tout s'installe sous ce dossier
 BASE="$RACINE/opt/potes"
 DONNEES="$RACINE/var/lib/potes"
@@ -32,6 +35,7 @@ dire() { printf '\n== %s\n' "$*"; }
 case "$NOM" in *[\"\\\$\`]*|*$'\n'*) echo "NOM : pas de guillemet, de barre oblique inverse ni de dollar."; exit 1;; esac
 case "$DOMAINE" in ""|*[!A-Za-z0-9.-]*) [ -z "$DOMAINE" ] || { echo "DOMAINE : un nom comme mon-serveur.exemple.fr"; exit 1; };; esac
 case "$PORT" in *[!0-9]*|"") echo "PORT : un nombre."; exit 1;; esac
+case "$HOTE" in 0.0.0.0|""|*[!0-9.]*) echo "HOTE : une adresse interne du serveur (127.0.0.1 ou celle du pont Docker), jamais 0.0.0.0."; exit 1;; esac
 
 dire "Logiciels nécessaires"
 besoin=""
@@ -95,7 +99,7 @@ Group=potes
 WorkingDirectory=$BASE/depot/serveur
 ExecStart=$NODE $BASE/depot/serveur/serveur.js
 Environment=PORT=$PORT
-Environment=HOST=127.0.0.1
+Environment=HOST=$HOTE
 Environment=DATA_DIR=$DONNEES
 Environment=APP_DIR=$BASE/appli
 Environment=PROXY=1
@@ -134,11 +138,11 @@ systemctl daemon-reload
 systemctl enable --quiet --now potes.service potes-maj.timer
 systemctl restart potes.service
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  curl -fsS "http://127.0.0.1:$PORT/api/etat" >/dev/null 2>&1 && break
+  curl -fsS "http://$HOTE:$PORT/api/etat" >/dev/null 2>&1 && break
   sleep 1
 done
-curl -fsS "http://127.0.0.1:$PORT/api/etat" >/dev/null || { echo "Le service ne répond pas. Voir : journalctl -u potes -n 40"; exit 1; }
-echo "Le service répond sur 127.0.0.1:$PORT."
+curl -fsS "http://$HOTE:$PORT/api/etat" >/dev/null || { echo "Le service ne répond pas. Voir : journalctl -u potes -n 40"; exit 1; }
+echo "Le service répond sur $HOTE:$PORT."
 
 dire "HTTPS"
 https="non"
@@ -149,7 +153,9 @@ else
   if [ -n "$occupants" ] && [ "$occupants" != "caddy " ]; then
     echo "Les ports 80/443 sont déjà tenus par : $occupants"
     echo "Je ne touche pas à ce programme. Il faut lui ajouter une règle qui renvoie"
-    echo "https://$DOMAINE vers http://127.0.0.1:$PORT (dis-moi lequel c'est, je te donne la règle)."
+    echo "https://$DOMAINE vers http://$HOTE:$PORT (dis-moi lequel c'est, je te donne la règle)."
+    echo "S'il tourne dans Docker, il ne voit pas 127.0.0.1 : relance cette installation avec"
+    echo "HOTE=<adresse du pont Docker> (souvent 172.17.0.1 ; voir : ip -4 addr show docker0)."
   else
     command -v caddy >/dev/null 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq caddy
     fichier="$RACINE/etc/caddy/Caddyfile"
@@ -169,7 +175,7 @@ else
 # potes : début
 $DOMAINE {
 	encode zstd gzip
-	reverse_proxy 127.0.0.1:$PORT
+	reverse_proxy $HOTE:$PORT
 }
 # potes : fin
 CADDY
