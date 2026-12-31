@@ -1,7 +1,8 @@
 # Serveur des potes
 
-Petit serveur pour un groupe d'amis qui partagent leurs sorties en montagne : comptes sur
-invitation, sorties avec trace GPS et photos, commentaires, « chams », abonnements, liste « à faire ».
+Petit serveur pour partager ses sorties en montagne : comptes sur invitation ou ouverts à tous
+avec une adresse de courriel vérifiée, sorties avec trace GPS et photos, commentaires, « chams »,
+abonnements, liste « à faire ».
 L'application du téléphone s'y connecte ; ce dépôt ne contient que le serveur.
 
 - Un seul programme, **aucune dépendance à installer** : il suffit de Node.js 18 ou plus récent.
@@ -29,6 +30,14 @@ Pour l'arrêter : `Ctrl+C` (il termine proprement les enregistrements en cours).
 | `NOM` | `Les potes` | Nom du groupe, affiché par l'application. |
 | `PROXY` | *(vide)* | Mettre `1` **seulement** derrière un proxy comme Caddy, pour reconnaître la vraie adresse des visiteurs (limitation des essais de mot de passe). |
 | `QUOTA_PHOTOS_MO` | `2000` | Place maximale pour les photos des sorties, en Mo. |
+| `INSCRIPTION` | `invitation` | `invitation` : il faut un code donné par un administrateur. `courriel` : ouvert à tous, adresse vérifiée par un code (voir plus bas). |
+| `SMTP_HOTE` | *(vide)* | Relais d'envoi des courriels, par exemple `smtp.gmail.com`. Obligatoire avec `INSCRIPTION=courriel`. |
+| `SMTP_PORT` | `465` | `465` (connexion chiffrée d'emblée) ou `587` (STARTTLS). |
+| `SMTP_UTILISATEUR`, `SMTP_MOT_DE_PASSE` | *(vide)* | Identifiants du relais. À ranger dans un fichier lisible par root seulement (voir plus bas), jamais dans le fichier du service. |
+| `COURRIEL_DE` | `SMTP_UTILISATEUR` | Adresse d'expédition. |
+| `COURRIEL_NOM` | `NOM` | Nom affiché de l'expéditeur. |
+| `SMTP_SECURITE` | selon le port | `tls`, `starttls`, ou `aucune` (permis seulement vers `localhost`). |
+| `COURRIELS_PAR_JOUR` | `300` | Plafond quotidien de courriels envoyés (Gmail en accepte environ 500 par jour). |
 
 Exemple :
 
@@ -53,6 +62,39 @@ Tant qu'il n'a pas servi, il reste le même, même après un redémarrage.
 
 Ensuite, l'administrateur crée des **codes d'invitation** depuis l'application et les donne à ses amis.
 Personne ne peut s'inscrire sans code.
+
+## Inscription ouverte à tous, par courriel
+
+Avec `INSCRIPTION=courriel`, n'importe qui peut créer un compte : il donne son adresse, reçoit un
+code à 6 chiffres (valable 15 minutes), le saisit avec son identifiant et son mot de passe. La même
+adresse sert ensuite à se connecter et à retrouver un mot de passe oublié. Les invitations restent
+utilisables, et le premier administrateur se crée toujours avec le code administrateur (saisi en
+plus du code reçu par courriel).
+
+Le serveur n'envoie pas les courriels lui-même : il les confie à un relais (SMTP), comme le ferait
+un logiciel de messagerie. Le plus simple est un compte Gmail :
+
+1. activer la validation en deux étapes du compte Google ;
+2. créer un « mot de passe d'application » sur <https://myaccount.google.com/apppasswords> ;
+3. donner l'adresse et ce mot de passe au script d'installation, qui les range dans
+   `/etc/potes/courriel.env` (lisible par root seulement) :
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hippolyterigaux-ux/trace-ta-montagne-/potes/serveur/installer.sh \
+  | sudo DOMAINE=mon-serveur.exemple.fr NOM="Les potes" INSCRIPTION=courriel bash
+```
+
+Vérifier les réglages à la main (envoie un message d'essai, sans démarrer le serveur) :
+
+```sh
+sudo sh -c 'set -a; . /etc/potes/courriel.env; node /opt/potes/depot/serveur/serveur.js --essai-courriel moi@exemple.fr'
+```
+
+Ce qui protège un serveur ouvert : une adresse ne peut avoir qu'un compte ; les demandes de code sont
+limitées (5 en 15 minutes par adresse et par appareil, 300 courriels par jour en tout) ; les codes
+ne sont ni enregistrés sur le disque ni écrits dans le journal ; les administrateurs voient l'adresse
+de chaque compte et peuvent le désactiver ; les membres peuvent signaler une sortie.
+Sans réglages d'envoi, le serveur refuse de démarrer en mode `courriel`.
 
 ## Installer sur un serveur (systemd)
 

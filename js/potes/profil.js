@@ -378,7 +378,7 @@ function ouvrirCompte() {
     item('Modifier mon profil', 'Nom, lieu, présentation, photo de profil', ouvrirEdition),
     item('Changer de mot de passe', 'Déconnecte mes autres appareils', ouvrirMotDePasse),
     session.moi?.role === 'admin' ? item('Administration', 'Invitations, membres, signalements', ouvrirAdmin) : null,
-    h('p', { class: 'note', text: `Connecté en tant que @${session.moi?.identifiant}.` }),
+    h('p', { class: 'note', text: `Connecté en tant que @${session.moi?.identifiant}${session.moi?.courriel ? ` (${session.moi.courriel})` : ''}.` }),
     quitter,
   );
 }

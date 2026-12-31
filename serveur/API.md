@@ -5,8 +5,9 @@ sauf les images.
 
 ## Règles générales
 
-**Connexion.** Sauf `GET /api/etat`, `POST /api/inscription` et `POST /api/connexion`, chaque appel
-porte le jeton reçu à la connexion :
+**Connexion.** Sauf `GET /api/etat`, `POST /api/inscription`, `POST /api/connexion`,
+`POST /api/courriel/code` et `POST /api/mot-de-passe/reinitialiser`, chaque appel porte le jeton
+reçu à la connexion :
 
 ```
 Authorization: Bearer <jeton>
@@ -46,6 +47,8 @@ présent pour `trop_d_essais` et `serveur_occupe`, avec l'en-tête `Retry-After`
 | 401 | `identifiants_incorrects` | Mauvais identifiant ou mot de passe. |
 | 403 | `compte_desactive` | Connexion avec le bon mot de passe sur un compte désactivé. |
 | 403 | `code_invalide`, `code_expire`, `code_epuise` | Code d'invitation inconnu, expiré, déjà utilisé. |
+| 403 | `code_courriel_invalide` | Code reçu par courriel faux, expiré, ou jeté après 5 erreurs. |
+| 403 | `courriel_inactif` | Appel réservé au mode d'inscription « courriel », sur un serveur réglé « invitation ». |
 | 403 | `mot_de_passe_incorrect` | Changement de mot de passe : le mot de passe actuel est faux. |
 | 403 | `pas_auteur` | Action réservée à l'auteur (ou à l'auteur et aux admins). |
 | 403 | `reserve_admin` | Action réservée aux administrateurs. |
@@ -55,6 +58,7 @@ présent pour `trop_d_essais` et `serveur_occupe`, avec l'en-tête `Retry-After`
 | 405 | `methode_non_autorisee` | Mauvaise méthode HTTP (en-tête `Allow`). |
 | 408 | `delai_depasse` | Requête trop lente à arriver. |
 | 409 | `identifiant_pris` | Identifiant déjà utilisé. |
+| 409 | `courriel_pris` | Adresse de courriel déjà utilisée par un compte. |
 | 409 | `dernier_admin` | Il doit rester au moins un administrateur actif. |
 | 409 | `trop_de_photos`, `trop_de_commentaires`, `liste_pleine`, `trop_d_invitations` | Limite atteinte (12 photos, 500 commentaires par sortie, 300 « à faire », 200 invitations). |
 | 413 | `trop_gros` | Envoi trop volumineux. |
@@ -64,15 +68,21 @@ présent pour `trop_d_essais` et `serveur_occupe`, avec l'en-tête `Retry-After`
 | 500 | `stockage` | Enregistrement impossible (disque plein ?). Rien n'a été modifié. |
 | 500 | `erreur_interne` | Erreur imprévue. |
 | 503 | `serveur_occupe` | Trop de connexions en même temps ; réessayer. |
+| 503 | `courriel_indisponible` | Le courriel n'a pas pu partir (relais en panne, plafond quotidien atteint). |
 | 507 | `quota_photos` | Espace photos plein. |
 
 **Limitation des essais.** 10 échecs en 15 minutes, par adresse IP ou par identifiant, bloquent
 `POST /api/connexion` (mauvais mot de passe) et `POST /api/inscription` (mauvais code, par IP) :
 `429 trop_d_essais`, `{"erreur":"Trop d'essais. Réessayez dans 15 minutes.","code":"trop_d_essais","reessayerDans":900}`.
-Même règle pour le « mot de passe actuel » de `PUT /api/moi`.
+Même règle pour le « mot de passe actuel » de `PUT /api/moi`, et pour les codes reçus par courriel
+(`POST /api/inscription`, `POST /api/mot-de-passe/reinitialiser`).
+Les demandes de code (`POST /api/courriel/code`) sont toutes comptées, réussies ou non : 5 en 15 minutes
+par adresse IP et par adresse de courriel.
 
 **Formats.**
 - Identifiant de membre : 3 à 20 caractères parmi `a-z 0-9 . _ -` (les majuscules sont converties).
+- Adresse de courriel : 254 caractères au plus, lettres sans accent, chiffres et `. _ % + -` avant
+  l'arobase ; convertie en minuscules. Code reçu par courriel : 6 chiffres (espaces et tirets ignorés).
 - Identifiants créés par le serveur (sortie, photo, commentaire, signalement) : 20 caractères hexadécimaux.
 - Dates de sortie : `AAAA-MM-JJ`. Horodatages (`cree`, `modifie`…) : ISO 8601 UTC.
 - Textes : espaces de début et de fin retirés ; un texte facultatif vide devient `null`.
@@ -93,6 +103,13 @@ pour contourner le cache, par exemple `/api/avatars/lea?v=1`).
 { "ok": true, "nom": "Les potes du Mont-Blanc", "version": "1.0.0", "inscription": "invitation" }
 ```
 
+`inscription` dit comment on crée un compte sur ce serveur :
+
+- `"invitation"` : avec un code donné par un administrateur ;
+- `"courriel"` : ouvert à tous, avec une adresse de courriel vérifiée par un code. La réponse porte
+  alors aussi `premierCompte` (`true` tant qu'aucun administrateur n'existe : l'application propose
+  de saisir le code administrateur à l'inscription).
+
 ## Comptes et sessions
 
 ### `POST /api/inscription` — public
@@ -109,10 +126,57 @@ indifférents). `identifiant` : voir formats. `nom` : 1 à 40 caractères. `motD
 ```json
 { "jeton": "HbdEHW9o4QTjyzi5zQpFmLXvnT98dlEr3A1FXzW3src",
   "moi": { "identifiant": "lea", "nom": "Léa", "role": "membre", "avatar": false, "avatarV": 0,
-           "bio": null, "lieu": null, "cree": "2026-12-31T13:01:56.633Z" } }
+           "bio": null, "lieu": null, "courriel": null, "cree": "2026-12-31T13:01:56.633Z" } }
 ```
 
+`courriel` : l'adresse vérifiée du compte (`null` pour un compte créé sur invitation). Elle n'apparaît
+que dans `moi` et dans la liste des comptes réservée aux administrateurs, jamais dans les réponses
+vues par les autres membres.
+
 Erreurs : `champ_invalide`, `code_invalide`, `code_expire`, `code_epuise` (403), `identifiant_pris` (409), `trop_d_essais`.
+
+**En mode « courriel »**, `code` devient facultatif (il sert au premier administrateur, ou à utiliser
+une invitation) et deux champs sont obligatoires : `courriel`, et `codeCourriel`, le code reçu à
+cette adresse après `POST /api/courriel/code`.
+
+```json
+{ "courriel": "lea@exemple.fr", "codeCourriel": "482 913", "identifiant": "lea", "nom": "Léa",
+  "motDePasse": "un-bon-mot-de-passe" }
+```
+
+Le code reste valable tant que le compte n'est pas créé (identifiant déjà pris : on réessaie avec le
+même). Erreurs en plus : `403 code_courriel_invalide`, `409 courriel_pris`.
+
+### `POST /api/courriel/code` — public, mode « courriel »
+
+Envoie un code à 6 chiffres à `courriel`, valable 15 minutes. `usage` : `inscription` (par défaut)
+ou `mot_de_passe`. Un nouveau code remplace le précédent ; 5 erreurs de saisie le rendent inutilisable.
+
+```json
+{ "courriel": "lea@exemple.fr", "usage": "inscription" }
+```
+
+→ `200 { "ok": true, "valideMinutes": 15 }`
+
+La réponse ne dit jamais si l'adresse a déjà un compte :
+
+- `inscription`, adresse déjà inscrite : le courriel envoyé rappelle l'identifiant du compte, sans code ;
+- `mot_de_passe`, adresse sans compte actif : aucun courriel n'est envoyé.
+
+Erreurs : `champ_invalide` (`courriel`, `usage`), `429 trop_d_essais`, `503 courriel_indisponible`,
+`403 courriel_inactif`.
+
+### `POST /api/mot-de-passe/reinitialiser` — public, mode « courriel »
+
+Mot de passe oublié : avec le code reçu (`usage: "mot_de_passe"`), choisit un nouveau mot de passe.
+Tous les appareils du compte sont déconnectés et une nouvelle session est ouverte.
+
+```json
+{ "courriel": "lea@exemple.fr", "codeCourriel": "482913", "motDePasse": "un-nouveau-mot-de-passe" }
+```
+
+→ `200 { "jeton": "…", "moi": { … } }`.
+Erreurs : `champ_invalide`, `403 code_courriel_invalide`, `429 trop_d_essais`, `403 courriel_inactif`.
 
 ### `POST /api/connexion` — public
 
@@ -123,13 +187,15 @@ Erreurs : `champ_invalide`, `code_invalide`, `code_expire`, `code_epuise` (403),
 → `200 { "jeton": "…", "moi": { … } }` (même forme que l'inscription).
 Erreurs : `401 identifiants_incorrects`, `403 compte_desactive`, `429 trop_d_essais`.
 
+En mode « courriel », `identifiant` peut aussi être l'adresse de courriel du compte.
+
 ### `POST /api/deconnexion`
 
 Révoque le jeton utilisé. → `200 { "ok": true }`
 
 ### `GET /api/moi`
 
-→ `200 { "moi": { "identifiant", "nom", "role", "avatar", "avatarV", "bio", "lieu", "cree" } }`
+→ `200 { "moi": { "identifiant", "nom", "role", "avatar", "avatarV", "bio", "lieu", "courriel", "cree" } }`
 
 ### `PUT /api/moi`
 
@@ -443,7 +509,7 @@ Tous les comptes, désactivés compris, triés par identifiant.
 ```json
 { "membres": [ { "identifiant": "lea", "nom": "Léa", "role": "membre", "avatar": true, "avatarV": 1,
                  "actif": true, "cree": "2026-12-31T13:01:56.633Z",
-                 "derniereActivite": "2026-12-31T13:01:56.644Z", "sorties": 1 } ] }
+                 "derniereActivite": "2026-12-31T13:01:56.644Z", "sorties": 1, "courriel": null } ] }
 ```
 
 ### `PUT /api/admin/membres/:identifiant`

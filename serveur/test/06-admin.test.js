@@ -158,6 +158,7 @@ describe('gestion des membres', () => {
     assert.deepEqual(r.corps.membres[1], {
       identifiant: 'lea', nom: 'Léa', role: 'membre', avatar: false, avatarV: 0, actif: true,
       cree: new Date(t0).toISOString(), derniereActivite: new Date(t0).toISOString(), sorties: 1,
+      courriel: null,
     });
     await modifier(admin, 'marc', { actif: true });
     marc = await connecter(s, 'marc');

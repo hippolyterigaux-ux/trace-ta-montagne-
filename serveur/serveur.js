@@ -16,6 +16,7 @@ import {
 } from './lib/securite.js';
 import { creerApi, aUnAdminActif } from './lib/api.js';
 import { creerStatique, envoyerFichier } from './lib/statique.js';
+import { creerExpediteur, validerReglagesSmtp, courrielPlausible, normaliserCourriel } from './lib/courriel.js';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 export const VERSION = JSON.parse(readFileSync(path.join(ICI, 'package.json'), 'utf8')).version;
@@ -131,7 +132,15 @@ export async function creerServeur(options = {}) {
     nom: options.nom ?? 'Les potes',
     proxy: options.proxy === true,
     quotaPhotosMo: options.quotaPhotosMo ?? 2000,
+    // « invitation » : il faut un code donné par un administrateur. « courriel » : inscription
+    // ouverte à tous, avec une adresse vérifiée par un code envoyé par courriel.
+    inscription: options.inscription ?? 'invitation',
+    // envoyerCourriel({ a, sujet, texte }) : fourni tel quel (tests) ou fabriqué à partir de `smtp`.
+    envoyerCourriel: options.envoyerCourriel ?? (options.smtp ? creerExpediteur(options.smtp) : null),
+    courrielsParJour: options.courrielsParJour ?? 300,
     // Réglages surtout utiles aux tests :
+    demandesCodeMax: options.demandesCodeMax ?? 5,
+    dureeCodeCourrielMs: options.dureeCodeCourrielMs ?? 15 * 60_000,
     maintenant: options.maintenant ?? Date.now,
     journal: options.journal ?? journalConsole,
     coutScrypt: options.coutScrypt ?? COUT_SCRYPT_DEFAUT,
@@ -143,6 +152,12 @@ export async function creerServeur(options = {}) {
     version: VERSION,
   };
   const { journal } = config;
+  if (config.inscription !== 'invitation' && config.inscription !== 'courriel') {
+    throw new Error(`Mode d'inscription inconnu : « ${config.inscription} » (attendu : invitation ou courriel).`);
+  }
+  if (config.inscription === 'courriel' && typeof config.envoyerCourriel !== 'function') {
+    throw new Error("L'inscription par courriel demande les réglages d'envoi (SMTP_HOTE, SMTP_UTILISATEUR, SMTP_MOT_DE_PASSE).");
+  }
   const toutesOrigines = config.origines.includes('*');
 
   const base = new Base(config.dossierDonnees, journal);
@@ -189,7 +204,11 @@ export async function creerServeur(options = {}) {
   });
   // Faux mot de passe : sert à faire le même calcul quand l'identifiant n'existe pas.
   const leurre = await hacherMotDePasse(crypto.randomBytes(16).toString('hex'), config.coutScrypt);
-  const api = creerApi({ base, config, limiteur, journal, leurre, amorce });
+  // Demandes de code par courriel : toutes comptent, pas seulement les échecs.
+  const limiteurCourriel = new Limiteur({
+    max: config.demandesCodeMax, fenetreMs: config.fenetreEssaisMs, maintenant: config.maintenant,
+  });
+  const api = creerApi({ base, config, limiteur, limiteurCourriel, journal, leurre, amorce });
 
   let statique = null;
   if (config.dossierApp) {
@@ -455,8 +474,27 @@ function lireEnvironnement(env) {
   }
   const quota = env.QUOTA_PHOTOS_MO === undefined || env.QUOTA_PHOTOS_MO === '' ? 2000 : Number(env.QUOTA_PHOTOS_MO);
   if (!Number.isFinite(quota) || quota < 0) erreurs.push(`QUOTA_PHOTOS_MO invalide : « ${env.QUOTA_PHOTOS_MO} » (attendu : un nombre de Mo).`);
+  const inscription = env.INSCRIPTION || 'invitation';
+  if (inscription !== 'invitation' && inscription !== 'courriel') {
+    erreurs.push(`INSCRIPTION invalide : « ${env.INSCRIPTION} » (attendu : invitation ou courriel).`);
+  }
+  // Les réglages d'envoi ne sont lus que s'ils servent : SMTP_HOTE donné, ou inscription par courriel.
+  let smtp = null;
+  if (env.SMTP_HOTE || inscription === 'courriel') {
+    const r = validerReglagesSmtp({
+      hote: env.SMTP_HOTE, port: env.SMTP_PORT, utilisateur: env.SMTP_UTILISATEUR, motDePasse: env.SMTP_MOT_DE_PASSE,
+      de: env.COURRIEL_DE, nomDe: env.COURRIEL_NOM || env.NOM || 'Les potes', securite: env.SMTP_SECURITE,
+    });
+    if (r.erreurs) erreurs.push(...r.erreurs);
+    else smtp = r.reglages;
+  }
+  const parJour = env.COURRIELS_PAR_JOUR === undefined || env.COURRIELS_PAR_JOUR === '' ? 300 : Number(env.COURRIELS_PAR_JOUR);
+  if (!Number.isInteger(parJour) || parJour < 1) erreurs.push(`COURRIELS_PAR_JOUR invalide : « ${env.COURRIELS_PAR_JOUR} » (attendu : un nombre entier).`);
   if (erreurs.length) throw new Error(erreurs.join('\n'));
   return {
+    inscription,
+    smtp,
+    courrielsParJour: parJour,
     port,
     hote: env.HOST || '127.0.0.1',
     dossierDonnees: env.DATA_DIR || './donnees',
@@ -468,7 +506,28 @@ function lireEnvironnement(env) {
   };
 }
 
+// node serveur.js --essai-courriel adresse : envoie un courriel d'essai avec les réglages SMTP, sans démarrer le serveur.
+async function essaiCourriel(adresse) {
+  try {
+    const reglages = lireEnvironnement({ ...process.env, INSCRIPTION: 'courriel' });
+    const a = normaliserCourriel(adresse);
+    if (!courrielPlausible(a)) throw new Error(`« ${adresse ?? ''} » n'est pas une adresse de courriel.`);
+    await creerExpediteur(reglages.smtp)({
+      a,
+      sujet: `Essai : les courriels de ${reglages.nom} fonctionnent`,
+      texte: `Bonjour,\n\nCe message confirme que le serveur « ${reglages.nom} » sait envoyer des courriels.\nRien d'autre à faire.`,
+    });
+    console.log(`Courriel d'essai envoyé à ${a}.`);
+    process.exit(0);
+  } catch (e) {
+    console.error(`Envoi impossible : ${e.message}`);
+    process.exit(1);
+  }
+}
+
 async function principal() {
+  const i = process.argv.indexOf('--essai-courriel');
+  if (i >= 0) return essaiCourriel(process.argv[i + 1]);
   let app;
   try {
     app = await creerServeur(lireEnvironnement(process.env));
@@ -479,6 +538,11 @@ async function principal() {
   }
   console.log(
     `Serveur « ${app.config.nom} » (version ${VERSION}) en marche sur ${app.url} — données dans ${app.config.dossierDonnees}`,
+  );
+  console.log(
+    app.config.inscription === 'courriel'
+      ? 'Inscription ouverte à tous, avec vérification de l\'adresse par courriel.'
+      : 'Inscription sur invitation.',
   );
   let arretDemande = false;
   const arreter = (signal) => {

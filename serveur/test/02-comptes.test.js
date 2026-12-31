@@ -279,7 +279,7 @@ describe('connexion et sessions', () => {
     const r = await s.api('POST', '/api/connexion', { corps: { identifiant: ' LEA ', motDePasse: MDP } });
     assert.equal(r.statut, 200);
     assert.match(r.corps.jeton, /^[A-Za-z0-9_-]{43}$/);
-    assert.deepEqual(Object.keys(r.corps.moi).sort(), ['avatar', 'avatarV', 'bio', 'cree', 'identifiant', 'lieu', 'nom', 'role']);
+    assert.deepEqual(Object.keys(r.corps.moi).sort(), ['avatar', 'avatarV', 'bio', 'courriel', 'cree', 'identifiant', 'lieu', 'nom', 'role']);
     const moi = await s.api('GET', '/api/moi', { jeton: r.corps.jeton });
     assert.equal(moi.statut, 200);
     assert.deepEqual(moi.corps.moi, r.corps.moi);

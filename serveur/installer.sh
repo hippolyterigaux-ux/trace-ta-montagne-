@@ -13,6 +13,12 @@
 #   5. si DOMAINE est donné ET que les ports 80 et 443 sont libres (ou déjà tenus par Caddy),
 #      installe Caddy pour le HTTPS. Sinon il ne touche à rien d'autre et explique quoi faire.
 #
+# Inscription ouverte à tous, avec vérification de l'adresse par courriel : ajouter INSCRIPTION=courriel.
+# Le script demande alors, dans le terminal, l'adresse d'envoi et son mot de passe (pour Gmail : un
+# « mot de passe d'application »), les range dans /etc/potes/courriel.env (lisible par root seulement)
+# et envoie un courriel d'essai. Il faut un terminal : lancer la commande après « ssh », pas à travers.
+# Autre relais que Gmail : SMTP_HOTE=… SMTP_PORT=… ; redemander les réglages : SMTP_REFAIRE=1.
+#
 # Il ne modifie aucun autre service du serveur et ne supprime jamais de données.
 set -euo pipefail
 
@@ -21,17 +27,33 @@ BRANCHE="${BRANCHE:-potes}"
 NOM="${NOM:-Les potes}"
 DOMAINE="${DOMAINE:-}"
 PORT="${PORT:-8787}"
+ECOUTE="${ECOUTE:-127.0.0.1}"   # adresse d'écoute ; autre chose seulement derrière un proxy qui ne peut pas joindre 127.0.0.1
+INSCRIPTION="${INSCRIPTION:-}"  # invitation ou courriel ; vide : le réglage déjà installé, sinon invitation
+SMTP_HOTE="${SMTP_HOTE:-smtp.gmail.com}"
+SMTP_PORT="${SMTP_PORT:-465}"
+SMTP_SECURITE="${SMTP_SECURITE:-}" # vide : tls sur le port 465, starttls sinon
 RACINE="${RACINE:-}"            # pour les essais : tout s'installe sous ce dossier
 BASE="$RACINE/opt/potes"
 DONNEES="$RACINE/var/lib/potes"
 UNITES="$RACINE/etc/systemd/system"
 OUTIL="$RACINE/usr/local/sbin/potes-maj"
+REGLAGES="$RACINE/etc/potes"
+COURRIEL="$REGLAGES/courriel.env"
 
 dire() { printf '\n== %s\n' "$*"; }
 [ "$(id -u)" = 0 ] || { echo "À lancer en administrateur (avec sudo)."; exit 1; }
 case "$NOM" in *[\"\\\$\`]*|*$'\n'*) echo "NOM : pas de guillemet, de barre oblique inverse ni de dollar."; exit 1;; esac
 case "$DOMAINE" in ""|*[!A-Za-z0-9.-]*) [ -z "$DOMAINE" ] || { echo "DOMAINE : un nom comme mon-serveur.exemple.fr"; exit 1; };; esac
 case "$PORT" in *[!0-9]*|"") echo "PORT : un nombre."; exit 1;; esac
+case "$SMTP_PORT" in *[!0-9]*|"") echo "SMTP_PORT : un nombre."; exit 1;; esac
+case "$ECOUTE" in ""|*[!0-9a-fA-F.:]*) echo "ECOUTE : une adresse IP, par exemple 127.0.0.1."; exit 1;; esac
+case "$SMTP_HOTE" in ""|*[!A-Za-z0-9.-]*) echo "SMTP_HOTE : un nom comme smtp.gmail.com"; exit 1;; esac
+case "$SMTP_SECURITE" in ""|tls|starttls|aucune) ;; *) echo "SMTP_SECURITE : tls, starttls ou aucune."; exit 1;; esac
+if [ -z "$INSCRIPTION" ]; then
+  INSCRIPTION="$(sed -n 's/^Environment=INSCRIPTION=//p' "$UNITES/potes.service" 2>/dev/null | head -1)"
+  INSCRIPTION="${INSCRIPTION:-invitation}"
+fi
+case "$INSCRIPTION" in invitation|courriel) ;; *) echo "INSCRIPTION : invitation ou courriel."; exit 1;; esac
 
 dire "Logiciels nécessaires"
 besoin=""
@@ -83,6 +105,59 @@ MAJ
 chmod 755 "$OUTIL"
 "$OUTIL"
 
+if [ "$INSCRIPTION" = courriel ]; then
+  dire "Courriels (inscription ouverte, adresse vérifiée par un code)"
+  mkdir -p "$REGLAGES"; chmod 700 "$REGLAGES"
+  if [ -s "$COURRIEL" ] && [ -z "${SMTP_REFAIRE:-}" ]; then
+    echo "Réglages d'envoi déjà enregistrés dans $COURRIEL (SMTP_REFAIRE=1 pour les redemander)."
+  else
+    if ! { : < /dev/tty; } 2>/dev/null; then
+      echo "Il faut un terminal pour saisir le mot de passe d'envoi : connecte-toi d'abord avec ssh,"
+      echo "puis relance cette commande dans la session ouverte."
+      exit 1
+    fi
+    echo "Relais d'envoi : $SMTP_HOTE (port $SMTP_PORT)."
+    if [ "$SMTP_HOTE" = smtp.gmail.com ]; then
+      echo "Avec Gmail, il faut un « mot de passe d'application » (16 lettres), pas ton mot de passe habituel :"
+      echo "  https://myaccount.google.com/apppasswords   (la validation en deux étapes doit être activée)"
+    fi
+    adresse=""; secret=""
+    printf "Adresse d'envoi (exemple : prenom@gmail.com) : " > /dev/tty
+    IFS= read -r adresse < /dev/tty
+    adresse="$(printf '%s' "$adresse" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+    case "$adresse" in *[!a-z0-9._%+@-]*|*@*@*|"") echo "Ce n'est pas une adresse de courriel."; exit 1;; *@*.*) ;; *) echo "Ce n'est pas une adresse de courriel."; exit 1;; esac
+    printf "Mot de passe d'envoi (rien ne s'affiche pendant la saisie) : " > /dev/tty
+    IFS= read -rs secret < /dev/tty
+    echo > /dev/tty
+    # Google affiche le mot de passe d'application par groupes de 4 : les espaces n'en font pas partie.
+    [ "$SMTP_HOTE" = smtp.gmail.com ] && secret="$(printf '%s' "$secret" | tr -d '[:space:]')"
+    case "$secret" in ""|*[\"\\\$\`]*|*$'\n'*) echo "Mot de passe vide, ou avec un guillemet, une barre oblique inverse ou un dollar : non pris en charge."; exit 1;; esac
+    ( umask 077
+      cat > "$COURRIEL" <<REGLAGES
+# Réglages d'envoi des courriels des potes. Lisible par root seulement ; relu à chaque démarrage du service.
+SMTP_HOTE=$SMTP_HOTE
+SMTP_PORT=$SMTP_PORT
+SMTP_SECURITE=$SMTP_SECURITE
+SMTP_UTILISATEUR=$adresse
+SMTP_MOT_DE_PASSE="$secret"
+COURRIEL_DE=$adresse
+REGLAGES
+    )
+    secret=""
+  fi
+  chmod 600 "$COURRIEL"
+  destinataire="$(sed -n 's/^COURRIEL_DE=//p' "$COURRIEL" | head -1)"
+  echo "Envoi d'un courriel d'essai à $destinataire…"
+  if ( set -a; . "$COURRIEL"; NOM="$NOM"; "$NODE" "$BASE/depot/serveur/serveur.js" --essai-courriel "$destinataire" ); then
+    echo "Regarde dans cette boîte : le message doit y être (peut-être dans les indésirables)."
+  else
+    mv "$COURRIEL" "$COURRIEL.refuse"
+    echo "L'envoi a échoué : les réglages ne sont pas gardés. Vérifie l'adresse et le mot de passe"
+    echo "(pour Gmail : un mot de passe d'application, validation en deux étapes activée), puis relance."
+    exit 1
+  fi
+fi
+
 dire "Service"
 cat > "$UNITES/potes.service" <<UNITE
 [Unit]
@@ -95,7 +170,9 @@ Group=potes
 WorkingDirectory=$BASE/depot/serveur
 ExecStart=$NODE $BASE/depot/serveur/serveur.js
 Environment=PORT=$PORT
-Environment=HOST=127.0.0.1
+Environment=HOST=$ECOUTE
+Environment=INSCRIPTION=$INSCRIPTION
+EnvironmentFile=-$COURRIEL
 Environment=DATA_DIR=$DONNEES
 Environment=APP_DIR=$BASE/appli
 Environment=PROXY=1
@@ -134,11 +211,11 @@ systemctl daemon-reload
 systemctl enable --quiet --now potes.service potes-maj.timer
 systemctl restart potes.service
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  curl -fsS "http://127.0.0.1:$PORT/api/etat" >/dev/null 2>&1 && break
+  curl -fsS "http://$ECOUTE:$PORT/api/etat" >/dev/null 2>&1 && break
   sleep 1
 done
-curl -fsS "http://127.0.0.1:$PORT/api/etat" >/dev/null || { echo "Le service ne répond pas. Voir : journalctl -u potes -n 40"; exit 1; }
-echo "Le service répond sur 127.0.0.1:$PORT."
+curl -fsS "http://$ECOUTE:$PORT/api/etat" >/dev/null || { echo "Le service ne répond pas. Voir : journalctl -u potes -n 40"; exit 1; }
+echo "Le service répond sur $ECOUTE:$PORT."
 
 dire "HTTPS"
 https="non"
@@ -192,5 +269,10 @@ if [ -f "$DONNEES/code-admin.txt" ]; then
   echo "Code administrateur (à usage unique, pour créer ton compte) : $(tr -d '\n' < "$DONNEES/code-admin.txt" | awk '{print $NF}')"
 else
   echo "Un administrateur existe déjà (pas de nouveau code)."
+fi
+if [ "$INSCRIPTION" = courriel ]; then
+  echo "Inscription : ouverte à tous, avec une adresse de courriel vérifiée par un code."
+else
+  echo "Inscription : sur invitation (codes créés par un administrateur dans l'appli)."
 fi
 echo "Sauvegarde : tout est dans $DONNEES."

@@ -11,6 +11,9 @@ import {
   codeLisible, normaliserCode, codesEgaux, messageAttente,
 } from './securite.js';
 import { validerTrace, calculerBbox, calculerApercu } from './trace.js';
+import {
+  validerCourriel, normaliserCourriel, courrielPlausible, normaliserCodeCourriel, CodesCourriel,
+} from './courriel.js';
 
 const JOUR = 86_400_000;
 export const DUREE_SESSION = 90 * JOUR;
@@ -51,8 +54,10 @@ export function aUnAdminActif(d) {
   return false;
 }
 
-export function creerApi({ base, config, limiteur, journal, leurre, amorce }) {
+export function creerApi({ base, config, limiteur, limiteurCourriel, journal, leurre, amorce }) {
   const maintenant = config.maintenant;
+  const parCourriel = config.inscription === 'courriel';
+  const codesCourriel = new CodesCourriel({ dureeMs: config.dureeCodeCourrielMs, maintenant });
   const hacher = (mdp) => hacherMotDePasse(mdp, config.coutScrypt);
   const quotaPhotos = config.quotaPhotosMo * 1024 * 1024;
 
@@ -88,7 +93,13 @@ export function creerApi({ base, config, limiteur, journal, leurre, amorce }) {
     identifiant: u.identifiant, nom: u.nom, role: u.role, avatar: !!u.avatar, avatarV: u.avatarV,
   });
 
-  const vueMoi = (u) => ({ ...vueMembre(u), bio: u.bio, lieu: u.lieu, cree: iso(u.cree) });
+  // `courriel` n'est montré qu'à la personne elle-même et aux administrateurs.
+  const vueMoi = (u) => ({ ...vueMembre(u), bio: u.bio, lieu: u.lieu, courriel: u.courriel ?? null, cree: iso(u.cree) });
+
+  function membreParCourriel(d, courriel) {
+    for (const u of d.utilisateurs.values()) if (u.courriel === courriel) return u;
+    return undefined;
+  }
 
   // Abonnements visibles : seulement vers des comptes actifs.
   const suivisActifs = (d, u) => u.suit.filter((id) => estActif(d, id));
@@ -292,24 +303,146 @@ export function creerApi({ base, config, limiteur, journal, leurre, amorce }) {
     return { invitation: inv };
   }
 
+  // ---------- Codes envoyés par courriel (mode d'inscription « courriel ») ----------
+
+  const codeCourrielInvalide = () =>
+    new ErreurApi(403, 'code_courriel_invalide', "Ce code de vérification n'est pas le bon, ou il a expiré. Demandez-en un nouveau.");
+  const courrielIndisponible = (message) => new ErreurApi(503, 'courriel_indisponible', message);
+  const minutesCode = Math.round(config.dureeCodeCourrielMs / 60_000);
+  const envois = { jour: null, nombre: 0 }; // plafond quotidien : protège le compte d'expédition
+
+  function exigerModeCourriel() {
+    if (!parCourriel) {
+      throw new ErreurApi(403, 'courriel_inactif', "Ce groupe n'utilise pas les courriels : l'inscription se fait sur invitation.");
+    }
+  }
+
+  function lireCodeCourriel(v) {
+    if (typeof v !== 'string' || v.trim() === '') {
+      throw champInvalide('codeCourriel', 'Le code reçu par courriel est obligatoire.');
+    }
+    return normaliserCodeCourriel(v); // null : forme impossible, traité comme un code faux
+  }
+
+  function compterEnvoi() {
+    const jour = jourIso(maintenant());
+    if (envois.jour !== jour) Object.assign(envois, { jour, nombre: 0 });
+    if (envois.nombre >= config.courrielsParJour) {
+      throw courrielIndisponible("Trop de courriels envoyés aujourd'hui. Réessayez demain.");
+    }
+    envois.nombre++;
+  }
+
+  const messages = {
+    inscription: (code) => ({
+      sujet: `${code} : votre code pour ${config.nom}`,
+      texte: [
+        'Bonjour,',
+        '',
+        `Voici votre code pour créer votre compte « ${config.nom} » :`,
+        '',
+        `    ${code.slice(0, 3)} ${code.slice(3)}`,
+        '',
+        `Il est valable ${minutesCode} minutes. Saisissez-le dans l'application.`,
+        '',
+        "Si vous n'avez rien demandé, ignorez ce message : sans ce code, aucun compte n'est créé.",
+      ].join('\n'),
+    }),
+    dejaInscrit: (u) => ({
+      sujet: `Vous avez déjà un compte ${config.nom}`,
+      texte: [
+        'Bonjour,',
+        '',
+        `Quelqu'un (vous, sans doute) a voulu créer un compte « ${config.nom} » avec cette adresse,`,
+        `mais elle a déjà un compte : votre identifiant est « ${u.identifiant} ».`,
+        '',
+        "Connectez-vous avec cet identifiant ou avec cette adresse. Mot de passe perdu ?",
+        "Choisissez « Mot de passe oublié » sur l'écran de connexion.",
+      ].join('\n'),
+    }),
+    motDePasse: (code) => ({
+      sujet: `${code} : votre code pour changer de mot de passe`,
+      texte: [
+        'Bonjour,',
+        '',
+        `Voici votre code pour choisir un nouveau mot de passe « ${config.nom} » :`,
+        '',
+        `    ${code.slice(0, 3)} ${code.slice(3)}`,
+        '',
+        `Il est valable ${minutesCode} minutes. Saisissez-le dans l'application.`,
+        '',
+        "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.",
+      ].join('\n'),
+    }),
+  };
+
+  async function demanderCodeCourriel({ corps, ip }) {
+    exigerModeCourriel();
+    const usage = corps.usage ?? 'inscription';
+    if (usage !== 'inscription' && usage !== 'mot_de_passe') {
+      throw champInvalide('usage', 'Le champ « usage » doit valoir « inscription » ou « mot_de_passe ».');
+    }
+    const courriel = validerCourriel(corps.courriel);
+    // Chaque demande compte, réussie ou non : on ne peut pas faire envoyer des courriels en rafale.
+    const cles = [`code|ip|${ip}`, `code|adresse|${courriel}`];
+    const attente = Math.max(...cles.map((c) => limiteurCourriel.attente(c)));
+    if (attente) throw tropDEssais(attente);
+    for (const c of cles) limiteurCourriel.noter(c);
+
+    const u = membreParCourriel(base.donnees, courriel);
+    const reponse = { corps: { ok: true, valideMinutes: minutesCode } };
+    if (usage === 'mot_de_passe') {
+      // La réponse est la même, et aussi rapide, que l'adresse ait un compte ou non.
+      if (u && u.actif) {
+        try {
+          compterEnvoi();
+        } catch {
+          return reponse;
+        }
+        const code = codesCourriel.creer('mot_de_passe', courriel);
+        config.envoyerCourriel({ a: courriel, ...messages.motDePasse(code) }).catch((e) => {
+          journal.erreur("Envoi du courriel « mot de passe oublié » impossible", e);
+        });
+      }
+      return reponse;
+    }
+    compterEnvoi();
+    // Adresse déjà inscrite : la réponse est la même, et le courriel explique la situation.
+    const message = u ? messages.dejaInscrit(u) : messages.inscription(codesCourriel.creer('inscription', courriel));
+    try {
+      await config.envoyerCourriel({ a: courriel, ...message });
+    } catch (e) {
+      journal.erreur("Envoi du courriel d'inscription impossible", e);
+      codesCourriel.oublier('inscription', courriel);
+      throw courrielIndisponible("Le courriel n'a pas pu être envoyé. Vérifiez l'adresse, ou réessayez dans quelques minutes.");
+    }
+    return reponse;
+  }
+
   async function inscription({ corps, ip }) {
     const cleIp = `inscription|ip|${ip}`;
     const attente = limiteur.attente(cleIp);
     if (attente) throw tropDEssais(attente);
-    if (typeof corps.code !== 'string' || corps.code.trim() === '') {
-      throw champInvalide('code', "Le code d'invitation est obligatoire.");
-    }
+    const aUnCode = typeof corps.code === 'string' && corps.code.trim() !== '';
+    // Sur invitation : le code est obligatoire. Par courriel : l'adresse vérifiée est obligatoire,
+    // et un code (administrateur ou invitation) reste accepté en plus.
+    if (!parCourriel && !aUnCode) throw champInvalide('code', "Le code d'invitation est obligatoire.");
+    const courriel = parCourriel ? validerCourriel(corps.courriel) : null;
+    const codeCourriel = parCourriel ? lireCodeCourriel(corps.codeCourriel) : null;
     const identifiant = validerIdentifiant(corps.identifiant);
     const nom = validerNom(corps.nom);
     const motDePasse = validerMotDePasse(corps.motDePasse);
-    const code = normaliserCode(corps.code);
+    const code = aUnCode ? normaliserCode(corps.code) : null;
     const identifiantPris = () =>
       new ErreurApi(409, 'identifiant_pris', 'Cet identifiant est déjà pris. Choisissez-en un autre.');
+    const courrielPris = () =>
+      new ErreurApi(409, 'courriel_pris', 'Cette adresse a déjà un compte. Connectez-vous, ou choisissez « Mot de passe oublié ».');
 
-    // Le code d'abord : sans code valable, on n'apprend rien sur les identifiants existants
+    // Les codes d'abord : sans code valable, on n'apprend rien sur les identifiants existants
     // et on ne fait pas travailler le serveur. Un mauvais code compte comme un essai raté.
     try {
-      examinerCode(base.donnees, code, maintenant());
+      if (parCourriel && !codesCourriel.verifier('inscription', courriel, codeCourriel)) throw codeCourrielInvalide();
+      if (aUnCode) examinerCode(base.donnees, code, maintenant());
     } catch (e) {
       limiteur.noter(cleIp);
       throw e;
@@ -321,21 +454,23 @@ export function creerApi({ base, config, limiteur, journal, leurre, amorce }) {
     let parCodeAdmin = false;
     const moi = await base.transaction((d) => {
       const t = maintenant();
-      const r = examinerCode(d, code, t);
+      const r = aUnCode ? examinerCode(d, code, t) : {};
       if (d.utilisateurs.has(identifiant)) throw identifiantPris();
+      if (courriel && membreParCourriel(d, courriel)) throw courrielPris();
       const u = {
         identifiant, nom, role: r.admin ? 'admin' : 'membre', actif: true, bio: null, lieu: null,
-        avatar: null, avatarV: 0, mdp, suit: [], aFaire: [], cree: t, vu: t,
+        avatar: null, avatarV: 0, mdp, suit: [], aFaire: [], courriel, cree: t, vu: t,
       };
       d.utilisateurs.set(identifiant, u);
       if (r.admin) parCodeAdmin = true;
-      else {
+      else if (r.invitation) {
         r.invitation.utilisees++;
         r.invitation.utiliseePar.push(identifiant);
       }
       jeton = ouvrirSession(d, u, t);
       return vueMoi(u);
     });
+    if (courriel) codesCourriel.oublier('inscription', courriel);
     if (parCodeAdmin) {
       // Le code administrateur ne sert qu'une fois : on l'oublie et on supprime son fichier.
       amorce.code = null;
@@ -345,6 +480,34 @@ export function creerApi({ base, config, limiteur, journal, leurre, amorce }) {
     return { statut: 201, corps: { jeton, moi } };
   }
 
+  // Mot de passe oublié : le code reçu par courriel permet d'en choisir un nouveau.
+  async function reinitialiserParCourriel({ corps, ip }) {
+    exigerModeCourriel();
+    const cleIp = `reinitialisation|ip|${ip}`;
+    const attente = limiteur.attente(cleIp);
+    if (attente) throw tropDEssais(attente);
+    const courriel = validerCourriel(corps.courriel);
+    const codeCourriel = lireCodeCourriel(corps.codeCourriel);
+    const motDePasse = validerMotDePasse(corps.motDePasse);
+    if (!codesCourriel.verifier('mot_de_passe', courriel, codeCourriel)) {
+      limiteur.noter(cleIp);
+      throw codeCourrielInvalide();
+    }
+    const mdp = await hacher(motDePasse);
+    let jeton;
+    const moi = await base.transaction((d) => {
+      const u = membreParCourriel(d, courriel);
+      if (!u || !u.actif) throw codeCourrielInvalide();
+      u.mdp = mdp;
+      supprimerSessions(d, u.identifiant); // tous les appareils sont déconnectés
+      jeton = ouvrirSession(d, u, maintenant());
+      return vueMoi(u);
+    });
+    codesCourriel.oublier('mot_de_passe', courriel);
+    limiteur.effacer(`connexion|id|${moi.identifiant}`);
+    return { corps: { jeton, moi } };
+  }
+
   async function connexion({ corps, ip }) {
     if (typeof corps.identifiant !== 'string' || corps.identifiant.trim() === '') {
       throw champInvalide('identifiant', "L'identifiant est obligatoire.");
@@ -352,8 +515,14 @@ export function creerApi({ base, config, limiteur, journal, leurre, amorce }) {
     if (typeof corps.motDePasse !== 'string' || corps.motDePasse === '') {
       throw champInvalide('motDePasse', 'Le mot de passe est obligatoire.');
     }
-    const identifiant = normaliserIdentifiant(corps.identifiant);
-    const plausible = RE_IDENTIFIANT.test(identifiant);
+    // On se connecte avec son identifiant ou, si le groupe utilise les courriels, avec son adresse.
+    const saisi = normaliserIdentifiant(corps.identifiant);
+    const parAdresse = parCourriel && saisi.includes('@');
+    const plausible = parAdresse ? courrielPlausible(normaliserCourriel(saisi)) : RE_IDENTIFIANT.test(saisi);
+    const u = !plausible ? undefined
+      : parAdresse ? membreParCourriel(base.donnees, saisi) : base.donnees.utilisateurs.get(saisi);
+    // La limite suit le compte visé : alterner identifiant et adresse ne donne pas plus d'essais.
+    const identifiant = u ? u.identifiant : saisi;
     const cleIp = `connexion|ip|${ip}`;
     const cleId = plausible ? `connexion|id|${identifiant}` : null;
     const attente = Math.max(limiteur.attente(cleIp), cleId ? limiteur.attente(cleId) : 0);
@@ -363,7 +532,6 @@ export function creerApi({ base, config, limiteur, journal, leurre, amorce }) {
     limiteur.noter(cleIp);
     if (cleId) limiteur.noter(cleId);
 
-    const u = plausible ? base.donnees.utilisateurs.get(identifiant) : undefined;
     // Même travail que le compte existe ou non : la durée de la réponse ne renseigne pas.
     let bon;
     try {
@@ -1099,6 +1267,7 @@ export function creerApi({ base, config, limiteur, journal, leurre, amorce }) {
     cree: iso(u.cree),
     derniereActivite: iso(u.vu),
     sorties: (stats.get(u.identifiant) ?? STATS_VIDES).sorties,
+    courriel: u.courriel ?? null,
   });
 
   function listerMembresAdmin() {
@@ -1165,8 +1334,13 @@ export function creerApi({ base, config, limiteur, journal, leurre, amorce }) {
 
   // ---------- Table des routes ----------
 
+  // `premierCompte` (mode courriel) : aucun administrateur n'existe encore, l'application
+  // propose alors de saisir le code administrateur à l'inscription.
   const etat = () => ({
-    corps: { ok: true, nom: config.nom, version: config.version, inscription: 'invitation' },
+    corps: {
+      ok: true, nom: config.nom, version: config.version, inscription: config.inscription,
+      ...(parCourriel ? { premierCompte: !aUnAdminActif(base.donnees) } : {}),
+    },
   });
   const lireMoi = ({ moi }) => ({ corps: { moi: vueMoi(moi) } });
 
@@ -1184,6 +1358,8 @@ export function creerApi({ base, config, limiteur, journal, leurre, amorce }) {
     r('GET', 'etat', 'public', etat),
     r('POST', 'inscription', 'public', inscription, json),
     r('POST', 'connexion', 'public', connexion, json),
+    r('POST', 'courriel/code', 'public', demanderCodeCourriel, json),
+    r('POST', 'mot-de-passe/reinitialiser', 'public', reinitialiserParCourriel, json),
     r('POST', 'deconnexion', 'membre', deconnexion, json),
     r('GET', 'moi', 'membre', lireMoi),
     r('PUT', 'moi', 'membre', modifierMoi, json),

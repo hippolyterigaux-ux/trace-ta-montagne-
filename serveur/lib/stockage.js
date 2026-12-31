@@ -69,6 +69,7 @@ function decoder(texte) {
     if (u.lieu === undefined) u.lieu = null;
     if (u.avatar === undefined) u.avatar = null;
     if (!Number.isInteger(u.avatarV)) u.avatarV = 0;
+    if (u.courriel === undefined) u.courriel = null;
     d.utilisateurs.set(u.identifiant, u);
   }
   for (const s of liste('sessions')) d.sessions.set(s.hache, s);

@@ -18,14 +18,15 @@ const launchOpts = process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTP
 const TELEPHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: 'fr-FR', timezoneId: 'Europe/Paris' };
 
 /** Lance le serveur sur `port` avec un dossier de données neuf. */
-async function lancerServeur(port, { nom = 'Les potes du Queyras', dossier = null } = {}) {
+// `env` : réglages en plus (INSCRIPTION, SMTP_…).
+async function lancerServeur(port, { nom = 'Les potes du Queyras', dossier = null, env = {} } = {}) {
   dossier ||= fs.mkdtempSync(path.join(fs.mkdirSync(TEMP, { recursive: true }) || TEMP, 'donnees-'));
   let journal = '';
   let proc = null;
   async function demarrer() {
     journal = '';
     proc = spawn(process.execPath, [path.join(RACINE, 'serveur', 'serveur.js')], {
-      env: { ...process.env, PORT: String(port), DATA_DIR: dossier, APP_DIR: RACINE, NOM: nom, HOST: '127.0.0.1' },
+      env: { ...process.env, PORT: String(port), DATA_DIR: dossier, APP_DIR: RACINE, NOM: nom, HOST: '127.0.0.1', ...env },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     proc.stdout.on('data', (d) => (journal += d));

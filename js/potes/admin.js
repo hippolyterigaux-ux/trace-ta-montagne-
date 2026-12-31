@@ -203,6 +203,7 @@ export function ouvrirAdmin() {
     });
     ajouter(f.corps,
       h('p', { text: `@${m.identifiant} · ${m.role === 'admin' ? 'administrateur' : 'membre'} · ${m.actif ? 'compte actif' : 'compte désactivé'} · ${pluriel(m.sorties, 'sortie', 'sorties')}` }),
+      m.courriel ? h('p', { class: 'note', text: `Adresse de courriel : ${m.courriel}` }) : null,
       erreur,
       temporaire,
       moi ? null : m.role === 'admin'
