@@ -1,6 +1,6 @@
 // Service worker : rend l'application et les cartes disponibles sans réseau.
 
-const VERSION = 'v7';
+const VERSION = 'v8';
 const SHELL_CACHE = `appli-${VERSION}`;
 
 const SHELL = [
@@ -17,7 +17,9 @@ const SHELL = [
   'js/voice.js',
   'js/geoid-data.js',
   'js/explore.js',
+  'js/hiver.js',
   'donnees/queyras.json',
+  'donnees/queyras-hiver.json',
   'vendor/maplibre-gl.js',
   'vendor/maplibre-gl.css',
   'icons/icon-192.png',

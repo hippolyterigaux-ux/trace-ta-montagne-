@@ -214,7 +214,9 @@ button:disabled { opacity: .45; }
 .coords.small { font-size: 16px; font-weight: 400; margin-top: -6px; }
 
 /* --- Fiche itinéraire / lieu --- */
-#view-browse { max-height: 52vh; overflow-y: auto; overscroll-behavior: contain; margin: -4px 0 0; }
+#view-browse { max-height: 52vh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; margin: -4px 0 0; }
+/* Dans la fiche, la croix ne dépasse pas : sinon la fiche glisse de côté. */
+#view-browse .close { margin-right: 0; }
 .browse-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .kicker { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); }
 .browse-title { font-size: 20px; font-weight: 700; line-height: 1.2; }
@@ -321,6 +323,26 @@ button.wide svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); 
 }
 .pin.start { background: var(--ok); }
 .pin.end { background: var(--alert); }
+.pin.warn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  background: #e0002a;
+  border: 2px solid #fff;
+  line-height: 18px;
+  text-align: center;
+  font-size: 13px;
+}
+#ready-delicat { margin: 8px 0 10px; }
+#panel p.note.danger {
+  color: #8a0019;
+  background: #ffe9ed;
+  border-left: 4px solid #e0002a;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-weight: 600;
+}
 
 @media (orientation: landscape) and (max-height: 500px) {
   #panel { left: auto; width: 360px; border-radius: 18px 0 0 0; }

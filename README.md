@@ -9,6 +9,7 @@ Application web installable (PWA) de guidage GPS sur trace GPX, pensée pour le 
 - Enregistrement du parcours réel, exportable en GPX.
 - Vue 3D : la carte est plaquée sur le relief.
 - Itinéraires de ski de randonnée du Queyras affichés sur la carte : on touche une ligne, un col ou un sommet pour ouvrir sa fiche (dénivelé, cotation, dernières sorties) et choisir l'itinéraire comme trace à suivre. Recherche par nom.
+- Traces hivernales de l'IGN et de la Fondation Petzl (ski et raquettes) sur tout le Queyras : 635 traces conçues pour limiter l'exposition aux avalanches, avec leurs variantes et leurs passages délicats en rouge. On les touche comme les autres itinéraires ; pendant le guidage, chaque passage délicat est annoncé à l'approche. Disponibles sans réseau.
 
 ## Installation sur le téléphone
 
@@ -36,6 +37,8 @@ Ensuite tout fonctionne sans réseau, y compris après avoir éteint et rallumé
 ## Données des itinéraires
 
 Les itinéraires, cols, sommets et sorties viennent de [Camptocamp.org](https://www.camptocamp.org) et sont diffusés sous licence [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/deed.fr), comme le fichier `donnees/queyras.json` qui en est dérivé. Ce fichier est une photographie prise à une date donnée (indiquée dans l'application) : pour le mettre à jour ou ajouter un massif, lancer `python3 outils/camptocamp.py queyras` (Python 3 et Pillow). Le relief vient des « Terrain Tiles » de Mapzen hébergées par AWS.
+
+Les traces hivernales viennent du jeu « Traces de randonnée hivernale » numérisé par la [Fondation Petzl](https://www.petzl.com/fondation) avec [Skitourenguru](https://www.skitourenguru.ch/) et diffusé par l'IGN sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). Le fichier `donnees/queyras-hiver.json` en est dérivé par `python3 outils/ign_hiver.py queyras` : il rassemble les tronçons de chaque trace, retrouve le départ et l'arrivée en situant leurs noms avec la recherche de lieux de l'IGN, et ajoute les altitudes lues dans le relief (le service n'en fournit pas ; près d'un sommet aigu, elles peuvent s'écarter de quelques dizaines de mètres). Le tracé lui-même n'est pas modifié. Ces traces sont dessinées à la montée et ne disent rien des conditions du jour.
 
 ## Technique
 

@@ -78,8 +78,8 @@
     <div class="stats four" id="br-stats">
       <div><b id="br-up">–</b><span>D+</span></div>
       <div><b id="br-max">–</b><span>Altitude max</span></div>
-      <div><b id="br-ski">–</b><span>Cotation ski</span></div>
-      <div><b id="br-ori">–</b><span>Orientation</span></div>
+      <div><b id="br-ski">–</b><span id="br-l3">Cotation ski</span></div>
+      <div><b id="br-ori">–</b><span id="br-l4">Orientation</span></div>
     </div>
     <div class="row" id="br-actions">
       <a class="secondary" id="br-topo" target="_blank" rel="noopener">Voir le topo</a>
@@ -91,6 +91,7 @@
   <!-- Trace chargée, guidage arrêté -->
   <div id="view-ready" hidden>
     <div class="track-name" id="ready-name"></div>
+    <p class="note danger" id="ready-delicat" hidden></p>
     <div class="stats four">
       <div><b id="ready-dist">–</b><span>Distance</span></div>
       <div><b id="ready-up">–</b><span>D+</span></div>
@@ -135,7 +136,7 @@
   <div class="sheet-body">
     <header><h2>Menu</h2><button class="close" data-close aria-label="Fermer">×</button></header>
     <button class="item" id="item-install" data-action="install">Télécharger l'appli<small>Comment la mettre sur l'écran d'accueil du téléphone</small></button>
-    <button class="item" data-action="search">Chercher un itinéraire<small>Sommet, col ou itinéraire Camptocamp du Queyras</small></button>
+    <button class="item" data-action="search">Chercher un itinéraire<small>Sommet, col, itinéraire Camptocamp ou trace hivernale IGN du Queyras</small></button>
     <button class="item" data-action="load">Charger une trace GPX<small>Depuis les fichiers du téléphone</small></button>
     <button class="item" data-action="reverse" data-needs-track>Inverser le sens de la trace<small>Pour la parcourir dans l'autre sens</small></button>
     <button class="item" data-action="offline">Carte hors-ligne<small>Télécharger la carte autour de la trace ou de tout le massif</small></button>

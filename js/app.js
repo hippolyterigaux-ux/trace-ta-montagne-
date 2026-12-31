@@ -5,7 +5,8 @@ import { parseGpx, buildGpx } from './gpx.js';
 import { buildTrack, reversePoints, progress, estimateTime, geoidHeight, at, courseFrom } from './nav.js';
 import { BASEMAPS, OVERLAYS, RELIEF, HILLSHADE, mapTiles, installTileProtocol, aroundPlan, areaPlan, countMissing, planMb, offlinePlan, downloadTiles, cacheStats, clearTiles } from './maps.js';
 import { store } from './store.js';
-import { loadMassif, massifGeojson, routesGeojson, search, frDate, conditionText, PLACE_TYPES } from './explore.js';
+import { loadMassif, massifGeojson, routesGeojson, search, normalize, frDate, conditionText, PLACE_TYPES } from './explore.js';
+import { loadHiver, hiverGeojson, variantLine, variantGeojson, delicatWaypoints, hiverNear } from './hiver.js';
 import { speak, beep, vibrate, unlockAudio, setVoiceEnabled, sayDistance } from './voice.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,6 +19,7 @@ const DEFAULTS = {
   basemap: 'ign-plan',
   overlays: ['ign-pentes', 'ombrage'],
   routes: true, // itinéraires Camptocamp affichés sur la carte
+  hiver: true, // traces hivernales de l'IGN affichées sur la carte
   preload: true, // précharge la carte autour de la vue pour un zoom fluide
   massifZoom: 14, // niveau de détail du téléchargement de tout le massif
   threshold: 50, // m : écart à partir duquel on est « hors trace »
@@ -204,8 +206,14 @@ mapReady.then(() => {
     map.addSource(id, { type: 'geojson', data: id === 'acc' ? emptyPoly : emptyLine });
   }
   const empty = { type: 'FeatureCollection', features: [] };
-  for (const id of ['c2c-lignes', 'c2c-lieux', 'c2c-choix']) map.addSource(id, { type: 'geojson', data: empty });
+  for (const id of ['hiver', 'c2c-lignes', 'c2c-lieux', 'c2c-choix', 'track-delicat']) map.addSource(id, { type: 'geojson', data: empty });
   const rond = { 'line-cap': 'round', 'line-join': 'round' };
+  // Traces hivernales de l'IGN : fines de loin, passages délicats en rouge.
+  const delicat = ['==', ['get', 'd'], 1];
+  map.addLayer({ id: 'hiver-bord', type: 'line', source: 'hiver', minzoom: 10.5, layout: rond, paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 0, 12, 2.8, 14, 5], 'line-opacity': 0.85 } });
+  map.addLayer({ id: 'hiver-lignes', type: 'line', source: 'hiver', minzoom: 10.5, filter: ['!', delicat], layout: rond, paint: { 'line-color': '#00798c', 'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 0.7, 12, 1.5, 14, 2.6] } });
+  map.addLayer({ id: 'hiver-delicat', type: 'line', source: 'hiver', minzoom: 10.5, filter: delicat, paint: { 'line-color': '#e0002a', 'line-width': ['interpolate', ['linear'], ['zoom'], 10.5, 1, 12, 2.2, 14, 3.6], 'line-dasharray': [1.4, 0.8] } });
+  map.addLayer({ id: 'hiver-touche', type: 'line', source: 'hiver', minzoom: 10.5, paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 26 } });
   map.addLayer({ id: 'c2c-bord', type: 'line', source: 'c2c-lignes', minzoom: 9, layout: rond, paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0, 11, 2.5, 13, 5], 'line-opacity': 0.9 } });
   // Lignes fines vues de loin, pour ne pas masquer la carte.
   map.addLayer({ id: 'c2c-lignes', type: 'line', source: 'c2c-lignes', minzoom: 9, layout: rond, paint: { 'line-color': '#ff7a3d', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 11, 1.6, 13, 2.8] } });
@@ -213,6 +221,7 @@ mapReady.then(() => {
   map.addLayer({ id: 'c2c-touche', type: 'line', source: 'c2c-lignes', minzoom: 9, paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 26 } });
   map.addLayer({ id: 'c2c-choix-bord', type: 'line', source: 'c2c-choix', layout: rond, paint: { 'line-color': '#fff', 'line-width': 10 } });
   map.addLayer({ id: 'c2c-choix', type: 'line', source: 'c2c-choix', layout: rond, paint: { 'line-color': '#1f1a54', 'line-width': 6 } });
+  map.addLayer({ id: 'c2c-choix-delicat', type: 'line', source: 'c2c-choix', filter: delicat, paint: { 'line-color': '#ff2d4f', 'line-width': 6, 'line-dasharray': [1, 0.7] } });
   map.addLayer({
     id: 'c2c-lieux', type: 'circle', source: 'c2c-lieux', minzoom: 10.5,
     paint: {
@@ -232,6 +241,8 @@ mapReady.then(() => {
   map.addLayer({ id: 'track-bord', type: 'line', source: 'track', layout: line, paint: { 'line-color': '#fff', 'line-width': 9 } });
   map.addLayer({ id: 'track', type: 'line', source: 'track', layout: line, paint: { 'line-color': '#0a4fd8', 'line-width': 5.5 } });
   map.addLayer({ id: 'done', type: 'line', source: 'done', layout: line, paint: { 'line-color': '#7d8a99', 'line-width': 5.5 } });
+  // Passages délicats de la trace suivie, toujours visibles par-dessus.
+  map.addLayer({ id: 'track-delicat', type: 'line', source: 'track-delicat', paint: { 'line-color': '#ff2d4f', 'line-width': 5.5, 'line-dasharray': [1, 0.7] } });
   map.addLayer({
     id: 'sens', type: 'symbol', source: 'track',
     layout: {
@@ -352,7 +363,7 @@ function layoutMap() {
 
 async function setTrack(meta, { fit = true, save = true } = {}) {
   state.meta = meta;
-  state.track = meta ? buildTrack(meta.points, meta.waypoints) : null;
+  state.track = meta ? buildTrack(meta.points, [...(meta.waypoints || []), ...delicatWaypoints(meta)]) : null;
   state.hint = null;
   state.lastS = 0;
   state.backFrom = null;
@@ -370,6 +381,8 @@ async function setTrack(meta, { fit = true, save = true } = {}) {
   pins = [];
   const tr = state.track;
   setSource('done', emptyLine);
+  const coordsDelicats = (meta?.delicats || []).map(([a, b]) => meta.points.slice(a, b + 1).map((p) => [p.lon, p.lat])).filter((c) => c.length > 1);
+  setSource('track-delicat', { type: 'Feature', geometry: { type: 'MultiLineString', coordinates: coordsDelicats }, properties: {} });
   if (!tr) {
     setSource('track', emptyLine);
     render();
@@ -384,7 +397,7 @@ async function setTrack(meta, { fit = true, save = true } = {}) {
     el.textContent = label;
     pins.push(new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -6] }).setLngLat([p.lon, p.lat]).addTo(map));
   };
-  for (const w of tr.waypoints) pin(w, w.name, '');
+  for (const w of tr.waypoints) pin(w, w.warn ? '!' : w.name, w.warn ? 'warn' : '');
   pin(tr.points[tr.n - 1], 'Arrivée', 'end');
   pin(tr.points[0], 'Départ', 'start');
 
@@ -720,7 +733,10 @@ function guide() {
       const d = w.s - pr.s;
       if (d > -20 && d <= 100 && !state.said.has(`w${i}`)) {
         state.said.add(`w${i}`);
-        speak(d > 30 ? `${w.name} dans ${sayDistance(d)}.` : `${w.name}.`);
+        if (w.warn) {
+          vibrate([200, 100, 200]);
+          speak(`Attention, passage délicat${d > 30 ? ` dans ${sayDistance(d)}` : ''}. Risque de glissade.`);
+        } else speak(d > 30 ? `${w.name} dans ${sayDistance(d)}.` : `${w.name}.`);
       }
     });
     if (!state.arrived && pr.remaining < 30) {
@@ -883,6 +899,9 @@ function render() {
 
   if (tr && !state.navigating) {
     $('ready-name').textContent = state.meta.name || 'Trace';
+    const nd = state.meta.delicats?.length || 0;
+    $('ready-delicat').hidden = !nd;
+    $('ready-delicat').textContent = nd ? `${nd > 1 ? `${nd} passages délicats` : 'Un passage délicat'} en rouge sur la trace : risque de glissade dangereuse.` : '';
     $('ready-dist').textContent = fmtKm(tr.total);
     $('ready-up').textContent = tr.hasEle ? fmtM(tr.totalUp) : '–';
     $('ready-down').textContent = tr.hasEle ? fmtM(tr.totalDown) : '–';
@@ -1112,6 +1131,19 @@ function renderLayers() {
     };
     ov.appendChild(btn);
   }
+  if (hiver) {
+    const btn = document.createElement('button');
+    btn.className = `item${settings.hiver ? ' selected' : ''}`;
+    btn.innerHTML = `Traces hivernales IGN<small>${hiver.massif} · ${hiver.routes.size} traces de la Fondation Petzl pour le ski et la raquette, passages délicats en rouge</small>`;
+    btn.onclick = () => {
+      settings.hiver = !settings.hiver;
+      saveSettings();
+      if (!settings.hiver && state.browse?.kind === 'hiver') closeBrowse();
+      showExplore();
+      renderLayers();
+    };
+    ov.appendChild(btn);
+  }
   for (const o of [HILLSHADE, ...OVERLAYS]) {
     const on = settings.overlays.includes(o.id);
     const btn = document.createElement('button');
@@ -1186,13 +1218,21 @@ function trackBox() {
   }
   return [west, south, east, north];
 }
-// Large cadre en vue lointaine autour d'un rectangle.
+// Large cadre en vue lointaine autour d'un rectangle. La marge de chaque niveau
+// couvre la demi-diagonale d'un grand écran de téléphone (520 px) au zoom le
+// plus large où ce niveau s'affiche : l'écran reste plein même carte tournée.
+const FRAME_PX = 520;
 function frameJobs([west, south, east, north]) {
   const basemap = BASEMAPS.find((b) => b.id === settings.basemap);
-  return [
-    ...areaPlan([west - 1.2, south - 1.2, east + 1.2, north + 1.2], [basemap], 5, 9),
-    ...areaPlan([west - 0.5, south - 0.5, east + 0.5, north + 0.5], [basemap], 10, 10),
-  ];
+  const cos = Math.cos((((south + north) / 2) * Math.PI) / 180);
+  const jobs = [];
+  for (let z = 5; z <= FAR_ZOOM; z++) {
+    // Le niveau z s'affiche à partir du zoom z − 1 ; le niveau 5 ne sert que de repli sous le 6.
+    const mLon = (FRAME_PX * 360) / (512 * 2 ** (Math.max(z, 6) - 1));
+    const mLat = mLon * cos;
+    jobs.push(...areaPlan([west - mLon, Math.max(south - mLat, -84), east + mLon, Math.min(north + mLat, 84)], [basemap], z, z));
+  }
+  return jobs;
 }
 const MAX_TILES = 12000;
 const OFFLINE_FAR_ZOOM = 8;
@@ -1256,7 +1296,8 @@ function baseJobs() {
 async function preloadBase() {
   if (!massif || !settings.preload || !navigator.onLine || navigator.connection?.saveData || !('caches' in window)) return;
   if (offAbort || baseAbort) return;
-  const key = `${massif.massif}|${settings.basemap}|${state.track ? trackBox().map((v) => v.toFixed(1)).join() : ''}`;
+  // « c2 » : cadre lointain élargi (carte tournée) ; le changer relance le complément.
+  const key = `c2|${massif.massif}|${settings.basemap}|${state.track ? trackBox().map((v) => v.toFixed(1)).join() : ''}`;
   if (localStorage.getItem('fond') === key) return;
   baseAbort = new AbortController();
   const res = await downloadTiles(baseJobs(), () => {}, baseAbort.signal).catch(() => null);
@@ -1294,7 +1335,7 @@ async function checkOffline() {
   if (seq !== checkSeq) return;
   const total = jobs.length;
   // Il ne manque presque rien et il y a du réseau : on complète tout seul, une fois.
-  if (missing > 0 && missing <= 80 && navigator.onLine && !offAbort && state.fixedFor !== state.track) {
+  if (missing > 0 && missing <= 250 && navigator.onLine && !offAbort && state.fixedFor !== state.track) {
     state.fixedFor = state.track;
     await downloadTiles(jobs, () => {}).catch(() => {});
     if (seq === checkSeq) checkOffline();
@@ -1462,15 +1503,19 @@ bindSetting('set-preload', 'preload');
 
 // ----------------------------------------------- Itinéraires sur la carte
 
-let massif = null;
+let massif = null; // itinéraires Camptocamp
+let hiver = null; // traces hivernales de l'IGN
 const C2C_LAYERS = ['c2c-bord', 'c2c-lignes', 'c2c-touche', 'c2c-lieux'];
+const HIVER_LAYERS = ['hiver-bord', 'hiver-lignes', 'hiver-delicat', 'hiver-touche'];
+const c2cOn = () => !!massif && settings.routes && !state.navigating;
+const hiverOn = () => !!hiver && settings.hiver && !state.navigating;
 
 /** Affiche ou masque les itinéraires (masqués pendant le guidage). */
 function showExplore() {
-  const on = !!massif && settings.routes && !state.navigating;
   mapReady.then(() => {
-    for (const id of C2C_LAYERS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
-    if (!on) map.getSource('c2c-choix').setData({ type: 'FeatureCollection', features: [] });
+    for (const id of C2C_LAYERS) map.setLayoutProperty(id, 'visibility', c2cOn() ? 'visible' : 'none');
+    for (const id of HIVER_LAYERS) map.setLayoutProperty(id, 'visibility', hiverOn() ? 'visible' : 'none');
+    if (!c2cOn() && !hiverOn()) map.getSource('c2c-choix').setData({ type: 'FeatureCollection', features: [] });
   });
 }
 
@@ -1480,7 +1525,7 @@ function highlight(routes) {
 
 function fitRoutes(routes) {
   const b = new maplibregl.LngLatBounds();
-  for (const r of routes) for (const p of r.points) b.extend([p.lon, p.lat]);
+  for (const r of routes) for (const p of r.points || []) b.extend([p.lon, p.lat]);
   if (b.isEmpty()) return;
   setFollow('free');
   // Le panneau vient de changer de hauteur : on attend qu'il soit mesurable.
@@ -1505,11 +1550,71 @@ function routeLine(r) {
   return bits.join(' · ');
 }
 
+function hiverLine(r) {
+  const v = r.v[0];
+  const bits = ['Trace hivernale IGN', fmtKm(v.len), `D+ ${v.up} m`];
+  if (r.v.length > 1) bits.push(`${r.v.length} variantes`);
+  if (r.v.some((x) => x.del)) bits.push('passage délicat');
+  return bits.join(' · ');
+}
+
 function routeButton(r) {
   const b = el('button', 'item');
-  b.append(r.n, el('small', null, routeLine(r)));
-  b.onclick = () => openRoute(r.id);
+  if (r.kind === 'hiver') {
+    b.append(r.n, el('small', null, hiverLine(r)));
+    b.onclick = () => openHiver(r.id);
+  } else {
+    b.append(r.n, el('small', null, routeLine(r)));
+    b.onclick = () => openRoute(r.id);
+  }
   return b;
+}
+
+const SOURCE_HIVER = () => `Tracé : Fondation Petzl, Skitourenguru et IGN${hiver.edition ? `, édition du ${frDate(hiver.edition)}` : ''} (Licence Ouverte). Altitudes calculées d'après le relief.`;
+
+/** Fiche d'une trace hivernale de l'IGN ; k est le numéro de la variante affichée. */
+function openHiver(id, k = 0, fit = true) {
+  const r = hiver?.routes.get(id);
+  if (!r) return;
+  if (!r.v[k]) k = 0;
+  const v = r.v[k];
+  const line = variantLine(hiver, v);
+  state.browse = { kind: 'hiver', route: r, variant: k, line };
+  $('br-kicker').textContent = 'Trace hivernale IGN';
+  $('br-title').textContent = r.n;
+  $('br-stats').hidden = false;
+  $('br-up').textContent = `${v.up} m`;
+  $('br-max').textContent = `${v.max} m`;
+  $('br-l3').textContent = 'Distance';
+  $('br-ski').textContent = fmtKm(v.len);
+  $('br-l4').textContent = 'Délicat';
+  $('br-ori').textContent = v.del ? fmtM(Math.max(10, Math.round(v.del / 10) * 10)) : 'aucun';
+
+  const body = $('br-body');
+  body.innerHTML = '';
+  if (v.del) {
+    body.append(el('p', 'note danger', `Cette trace comporte ${line.delicats.length > 1 ? `${line.delicats.length} passages délicats` : 'un passage délicat'}, en rouge sur la carte : risque de glissade dangereuse. Crampons, piolet, voire corde peuvent y être nécessaires.`));
+  }
+  if (r.v.length > 1) {
+    body.append(el('h3', null, `${r.v.length} variantes`));
+    r.v.forEach((x, i) => {
+      const b = el('button', `item${i === k ? ' selected' : ''}`);
+      b.append(`Variante ${i + 1}`, el('small', null, `${fmtKm(x.len)} · D+ ${x.up} m${x.down > 50 ? ` · D− ${x.down} m` : ''}${x.del ? ` · passage délicat ${fmtM(Math.max(10, Math.round(x.del / 10) * 10))}` : ''}`));
+      b.onclick = () => openHiver(id, i, false);
+      body.append(b);
+    });
+  }
+  body.append(el('p', 'note', "Trace tracée à la montée, du départ à l'arrivée, pour limiter l'exposition aux avalanches et aux glissades. Elle ne dit rien des conditions du jour : lis le bulletin d'estimation du risque d'avalanche avant de partir, et renonce si le terrain ne correspond pas."));
+  body.append(el('p', 'note', SOURCE_HIVER()));
+
+  $('br-actions').hidden = false;
+  $('br-topo').hidden = true;
+  setSource('c2c-choix', { type: 'FeatureCollection', features: variantGeojson(line, hiver, r) });
+  render();
+  if (fit) {
+    $('view-browse').scrollTop = 0;
+    fitRoutes([{ points: line.points }]);
+  }
 }
 
 function openRoute(id, fit = true) {
@@ -1522,7 +1627,9 @@ function openRoute(id, fit = true) {
   stats.hidden = false;
   $('br-up').textContent = r.up ? `${r.up} m` : '–';
   $('br-max').textContent = r.max ? `${r.max} m` : '–';
+  $('br-l3').textContent = 'Cotation ski';
   $('br-ski').textContent = [r.ski, r.lab].filter(Boolean).join(' · ') || '–';
+  $('br-l4').textContent = 'Orientation';
   $('br-ori').textContent = r.ori?.length ? r.ori.join(' ') : '–';
 
   const body = $('br-body');
@@ -1545,6 +1652,7 @@ function openRoute(id, fit = true) {
   body.append(el('p', 'note', `${r.nout ? `${r.nout} sorties sur Camptocamp. ` : ''}Données du ${frDate(massif.date)}, © Camptocamp.org (CC BY-SA 3.0).`));
 
   $('br-actions').hidden = false;
+  $('br-topo').hidden = false;
   $('br-topo').href = `https://www.camptocamp.org/routes/${r.id}`;
   highlight([r]);
   render();
@@ -1567,6 +1675,13 @@ function openPlace(id) {
   body.append(el('h3', null, routes.length > 1 ? `${routes.length} itinéraires passent ici` : 'Un itinéraire passe ici'));
   for (const r of routes) body.append(routeButton(r));
   body.append(el('p', 'note', `Données du ${frDate(massif.date)}, © Camptocamp.org (CC BY-SA 3.0).`));
+  // Traces hivernales de l'IGN qui partent d'ici ou y arrivent.
+  const proches = hiverOn() ? hiverNear(hiver, p.lat, p.lon, 200).sort((a, b) => a.n.localeCompare(b.n, 'fr')) : [];
+  if (proches.length) {
+    body.append(el('h3', null, proches.length > 1 ? `${proches.length} traces hivernales IGN` : 'Une trace hivernale IGN'));
+    for (const r of proches) body.append(routeButton(r));
+    body.append(el('p', 'note', SOURCE_HIVER()));
+  }
   highlight(routes);
   render();
   $('view-browse').scrollTop = 0;
@@ -1582,7 +1697,10 @@ function openList(routes) {
   const body = $('br-body');
   body.innerHTML = '';
   for (const r of routes) body.append(routeButton(r));
-  highlight(routes);
+  // En surbrillance : les itinéraires Camptocamp et la première variante de chaque trace IGN.
+  const features = routesGeojson(routes.filter((r) => r.kind !== 'hiver')).features;
+  for (const r of routes) if (r.kind === 'hiver') features.push(...variantGeojson(variantLine(hiver, r.v[0])));
+  setSource('c2c-choix', { type: 'FeatureCollection', features });
   render();
   $('view-browse').scrollTop = 0;
 }
@@ -1597,6 +1715,14 @@ function closeBrowse() {
 async function chooseRoute() {
   const r = state.browse?.route;
   if (!r) return;
+  if (state.browse.kind === 'hiver') {
+    const { line, variant } = state.browse;
+    state.browse = null;
+    highlight([]);
+    await setTrack({ name: r.n, points: line.points, waypoints: [], delicats: line.delicats, ign: r.id, variante: variant });
+    toast(line.delicats.length ? 'Trace choisie. Passages délicats en rouge. Pense à télécharger la carte hors-ligne.' : 'Trace choisie. Pense à télécharger la carte hors-ligne.');
+    return;
+  }
   const waypoints = r.wp
     .map((id) => massif.places.get(id))
     .filter((p) => p && p.t !== 'access')
@@ -1609,17 +1735,30 @@ async function chooseRoute() {
 
 // Appui sur la carte : un lieu d'abord, sinon le ou les itinéraires sous le doigt.
 map.on('click', (e) => {
-  if (!massif || !settings.routes || state.navigating) return;
+  if (!c2cOn() && !hiverOn()) return;
   const { x, y } = e.point;
   const box = [[x - 14, y - 14], [x + 14, y + 14]];
-  const places = map.queryRenderedFeatures(box, { layers: ['c2c-lieux'] });
-  if (places.length) {
-    openPlace(places[0].properties.id);
-    return;
+  const found = [];
+  if (c2cOn()) {
+    const places = map.queryRenderedFeatures(box, { layers: ['c2c-lieux'] });
+    if (places.length) {
+      openPlace(places[0].properties.id);
+      return;
+    }
+    const ids = new Set(map.queryRenderedFeatures(box, { layers: ['c2c-touche'] }).map((f) => f.properties.id));
+    for (const id of ids) if (massif.routes.has(id)) found.push(massif.routes.get(id));
   }
-  const ids = [...new Set(map.queryRenderedFeatures(box, { layers: ['c2c-touche'] }).map((f) => f.properties.id))];
-  if (ids.length === 1) openRoute(ids[0]);
-  else if (ids.length > 1) openList(ids.map((id) => massif.routes.get(id)).filter(Boolean));
+  if (hiverOn()) {
+    const ids = new Set();
+    for (const f of map.queryRenderedFeatures(box, { layers: ['hiver-touche'] })) {
+      for (const id of hiver.bySeg.get(f.properties.i) || []) ids.add(id);
+    }
+    found.push(...[...ids].map((id) => hiver.routes.get(id)).sort((a, b) => a.n.localeCompare(b.n, 'fr')));
+  }
+  if (found.length === 1) {
+    if (found[0].kind === 'hiver') openHiver(found[0].id);
+    else openRoute(found[0].id);
+  } else if (found.length > 1) openList(found);
   else if (state.browse) closeBrowse();
 });
 
@@ -1636,6 +1775,17 @@ function renderSearch() {
     return;
   }
   const found = search(massif, q);
+  if (hiverOn()) {
+    const words = normalize(q).split(/\s+/).filter(Boolean);
+    let n = 0;
+    for (const r of hiver.routes.values()) {
+      const name = normalize(r.n);
+      if (n < 40 && words.every((w) => name.includes(w))) {
+        found.push({ kind: 'hiver', item: r });
+        n++;
+      }
+    }
+  }
   if (!found.length) {
     list.append(el('p', 'note', 'Rien trouvé avec ce nom.'));
     return;
@@ -1648,6 +1798,12 @@ function renderSearch() {
         closeSheets();
         openPlace(item.id);
       };
+    } else if (kind === 'hiver') {
+      b.append(item.n, el('small', null, hiverLine(item)));
+      b.onclick = () => {
+        closeSheets();
+        openHiver(item.id);
+      };
     } else {
       b.append(item.n, el('small', null, routeLine(item)));
       b.onclick = () => {
@@ -1659,6 +1815,13 @@ function renderSearch() {
   }
 }
 $('search-input').oninput = renderSearch;
+
+loadHiver('donnees/queyras-hiver.json').then((h) => {
+  hiver = h;
+  if (!h) return;
+  setSource('hiver', hiverGeojson(h));
+  showExplore();
+});
 
 loadMassif('donnees/queyras.json').then((m) => {
   massif = m;
@@ -1754,7 +1917,9 @@ const actions = {
   reverse: async () => {
     if (state.navigating) stopNav();
     const m = state.meta;
-    await setTrack({ ...m, points: reversePoints(m.points) });
+    const n = m.points.length;
+    const delicats = (m.delicats || []).map(([a, b]) => [n - 1 - b, n - 1 - a]).reverse();
+    await setTrack({ ...m, points: reversePoints(m.points), delicats });
     closeSheets();
     toast('Sens de la trace inversé.');
   },
@@ -1895,4 +2060,4 @@ if ('serviceWorker' in navigator) {
 }
 
 // Accès aux fonctions internes pour les tests automatiques.
-window.__app = { state, settings, setTrack, loadFile, openRoute, openPlace, get massif() { return massif; } };
+window.__app = { state, settings, setTrack, loadFile, openRoute, openPlace, openHiver, get massif() { return massif; }, get hiver() { return hiver; } };
