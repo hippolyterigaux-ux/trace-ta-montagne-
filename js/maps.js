@@ -9,6 +9,20 @@ const XYZ = '&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
 
 export const BASEMAPS = [
   {
+    // Carte dessinée par le téléphone à partir des données de l'IGN (et non
+    // une image) : nette à tous les zooms, noms droits quand on tourne la
+    // carte, et quatre à cinq fois plus légère à garder. Le dessin lui-même
+    // est dans carte-ign/ (voir outils/plan_ign.py).
+    id: 'ign-net',
+    name: 'IGN Plan net',
+    hint: 'France · nette à tous les zooms, légère à télécharger',
+    vector: true,
+    url: 'https://data.geopf.fr/tms/1.0.0/PLAN.IGN/{z}/{x}/{y}.pbf',
+    kb: { 5: 125, 6: 25, 7: 101, 8: 32, 9: 10, 10: 116, 11: 26, 12: 22, 13: 18, 14: 20, 15: 9 },
+    maxzoom: 15,
+    attribution: '© IGN',
+  },
+  {
     id: 'ign-scan25',
     name: 'IGN TOP 25',
     hint: 'France · carte de randonnée au 1:25 000',
@@ -20,7 +34,7 @@ export const BASEMAPS = [
   {
     id: 'ign-plan',
     name: 'IGN Plan',
-    hint: 'France · plus lisible, zoom plus fort',
+    hint: 'France · en images, plus de noms vus de loin',
     url: `${IGN}&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&FORMAT=image/png${XYZ}`,
     kb: { 9: 106, 11: 80, 13: 97, 14: 75, 15: 47, 16: 24 },
     maxzoom: 18,
@@ -144,8 +158,12 @@ export function installTileProtocol(maplibregl, onMissing) {
     try {
       res = await fetch(url, { mode: 'cors', signal: abort.signal });
     } catch (e) {
-      if (!abort.signal.aborted) onMissing?.();
-      throw e;
+      if (abort.signal.aborted) throw e;
+      onMissing?.();
+      // Signalée comme absente, la tuile est aussitôt remplacée à l'écran par
+      // celle, moins détaillée, du niveau au-dessus. Sinon la carte attend le
+      // prochain mouvement pour le faire, et laisse un trou entre-temps.
+      throw absentTile();
     }
     if (!res.ok) {
       if (ABSENT.has(res.status)) throw absentTile();
@@ -180,6 +198,12 @@ export function tileUrl(layer, z, x, y) {
   return layer.url.replace('{z}', z).replace('{x}', x).replace('{y}', y);
 }
 
+/**
+ * Une tuile vectorielle s'affiche sur 512 points, une image sur 256 : au même
+ * zoom de la carte, la carte vectorielle utilise donc le niveau juste en dessous.
+ */
+export const decalage = (layer) => (layer.vector ? 1 : 0);
+
 // À partir du niveau 8 : la « vue de loin » de la carte reste ainsi disponible sans réseau.
 export const OFFLINE_MIN_ZOOM = 8;
 
@@ -190,7 +214,7 @@ export const OFFLINE_MIN_ZOOM = 8;
 export function offlinePlan(points, layers, buffer, zMax) {
   const jobs = [];
   for (const layer of layers) {
-    const top = Math.min(zMax, layer.offlineMaxzoom ?? layer.maxzoom);
+    const top = Math.min(zMax - decalage(layer), layer.offlineMaxzoom ?? layer.maxzoom);
     const bottom = layer.offlineMinzoom ?? OFFLINE_MIN_ZOOM;
     const width = Math.max(buffer, layer.minBuffer ?? 0);
     for (const [z, x, y] of corridorTiles(points, width, bottom, top)) {
@@ -324,7 +348,7 @@ export function aroundPlan(lat, lon, tileZoom, layers, relief, wide = false) {
   for (const layer of layers) {
     const seen = new Set();
     for (let dz = 1; dz <= 3; dz++) {
-      const z = Math.min(tileZoom - dz, layer.maxzoom);
+      const z = Math.min(tileZoom - decalage(layer) - dz, layer.maxzoom);
       if (seen.has(z)) continue;
       seen.add(z);
       // Écran en hauteur : 3 tuiles de large, 5 de haut. En 3D, le premier niveau

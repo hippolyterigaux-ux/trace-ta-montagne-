@@ -1,6 +1,6 @@
 // Service worker : rend l'application et les cartes disponibles sans réseau.
 
-const VERSION = 'v901';
+const VERSION = 'v1001';
 const SHELL_CACHE = `appli-${VERSION}`;
 
 const SHELL = [
@@ -41,6 +41,11 @@ const SHELL = [
   'js/potes/admin.js',
   'donnees/queyras.json',
   'donnees/queyras-hiver.json',
+  // Carte nette : dessin, pictogrammes et caractères
+  'carte-ign/plan.json',
+  'carte-ign/pictos.json',
+  'carte-ign/pictos.png',
+  ...['regular', 'italic', 'bold'].flatMap((p) => ['0-255', '256-511', '8192-8447'].map((r) => `carte-ign/polices/${p}/${r}.pbf`)),
   'vendor/maplibre-gl.js',
   'vendor/maplibre-gl.css',
   'icons/icon-192.png',

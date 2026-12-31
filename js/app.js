@@ -3,7 +3,7 @@
 import { distance, bearing, angleDiff, cardinal, circleRing } from './geo.js';
 import { parseGpx, buildGpx } from './gpx.js';
 import { buildTrack, reversePoints, progress, estimateTime, geoidHeight, at, courseFrom } from './nav.js';
-import { BASEMAPS, OVERLAYS, RELIEF, HILLSHADE, mapTiles, tileUrl, installTileProtocol, aroundPlan, areaPlan, countMissing, planMb, offlinePlan, downloadTiles, cacheStats, clearTiles } from './maps.js';
+import { BASEMAPS, OVERLAYS, RELIEF, HILLSHADE, decalage, mapTiles, tileUrl, installTileProtocol, aroundPlan, areaPlan, countMissing, planMb, offlinePlan, downloadTiles, cacheStats, clearTiles } from './maps.js';
 import { store } from './store.js';
 import { loadMassif, massifGeojson, routesGeojson, search, normalize, frDate, conditionText, PLACE_TYPES } from './explore.js';
 import { loadHiver, hiverGeojson, variantLine, variantGeojson, delicatWaypoints, hiverNear } from './hiver.js';
@@ -55,6 +55,7 @@ function saveSettings() {
   } catch {}
 }
 const settings = loadSettings();
+const NET = BASEMAPS.find((b) => b.vector); // la carte nette (vectorielle)
 setVoiceEnabled(settings.voice);
 
 // -------------------------------------------------------------------- État
@@ -95,6 +96,7 @@ function rasterStyle() {
   const style = { version: 8, sources: {}, layers: [] };
   style.layers.push({ id: 'fond', type: 'background', paint: { 'background-color': '#dfe5ea' } });
   for (const b of BASEMAPS) {
+    if (b.vector) continue; // posée à part : voir « Carte nette »
     const visibility = b.id === settings.basemap ? 'visible' : 'none';
     // « Vue de loin » : les mêmes tuiles limitées au niveau 10. Peu nombreuses,
     // elles restent chargées sous la carte détaillée ; quand on dézoome, on les
@@ -113,12 +115,7 @@ function rasterStyle() {
   };
   style.layers.push({
     id: HILLSHADE.id, type: 'hillshade', source: 'ombrage',
-    paint: {
-      'hillshade-exaggeration': 0.45,
-      'hillshade-shadow-color': '#2a2550',
-      'hillshade-highlight-color': '#ffffff',
-      'hillshade-accent-color': '#2a2550',
-    },
+    paint: ombrage(),
     layout: { visibility: settings.overlays.includes(HILLSHADE.id) ? 'visible' : 'none' },
   });
   for (const o of OVERLAYS) {
@@ -139,6 +136,25 @@ function rasterStyle() {
   };
   return style;
 }
+
+// Ombrage du relief. Sur la carte nette, aux aplats clairs, il est plus doux
+// et d'un gris neutre : il doit donner le volume sans ternir les courbes.
+function ombrage() {
+  const net = settings.basemap === NET.id;
+  const teinte = net ? '#3d4654' : '#2a2550';
+  return {
+    'hillshade-exaggeration': net ? 0.3 : 0.45,
+    'hillshade-shadow-color': teinte,
+    'hillshade-highlight-color': '#ffffff',
+    'hillshade-accent-color': teinte,
+  };
+}
+
+// Une carte en images n'est pas plus nette au-delà de 2 points par pixel, mais
+// fait travailler la puce graphique (et la batterie) plus de deux fois plus sur
+// les écrans très denses. La carte nette, elle, est dessinée par le téléphone :
+// elle profite de toute la finesse de l'écran.
+const finesse = () => Math.min(window.devicePixelRatio || 1, settings.basemap === NET.id ? 3 : 2);
 
 // Sans réseau, une zone jamais vue ni téléchargée reste vide : on le dit,
 // plutôt que de laisser croire à une panne.
@@ -175,10 +191,10 @@ const map = new maplibregl.Map({
   dragRotate: false,
   attributionControl: false,
   fadeDuration: 0,
-  // Les fonds de carte sont des images : les dessiner au-delà de 2 points par
-  // pixel n'apporte rien à l'œil, mais fait travailler la puce graphique (et la
-  // batterie) plus de deux fois plus sur les écrans très denses.
-  pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+  pixelRatio: finesse(),
+  // Les pictogrammes de la carte nette tiennent sur une seule planche, la même
+  // pour toutes les densités d'écran.
+  transformRequest: (url) => (url.includes('/carte-ign/pictos@2x') ? { url: url.replace('@2x', '') } : undefined),
 });
 map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
 // La carte se tourne avec deux doigts, pour se mettre face à la montagne.
@@ -191,6 +207,74 @@ const emptyLine = { type: 'Feature', geometry: { type: 'LineString', coordinates
 const emptyPoly = { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[]] }, properties: {} };
 
 const mapReady = new Promise((resolve) => map.on('load', resolve));
+
+// ------------------------------------------------------------- Carte nette
+// La carte vectorielle de l'IGN : ses 400 couches de dessin ne sont chargées
+// que si on la choisit, et posées une seule fois dans la carte.
+
+const styleReady = new Promise((resolve) => map.once('style.load', resolve));
+let netPlan = null; // demande du dessin en cours ou aboutie
+let netPose = false;
+const netIds = [];
+function chargerPlan() {
+  netPlan ||= fetch('carte-ign/plan.json')
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`dessin de la carte : ${r.status}`))))
+    .catch((e) => {
+      netPlan = null; // on pourra réessayer
+      throw e;
+    });
+  return netPlan;
+}
+async function poserNet() {
+  if (netPose) return true;
+  let plan;
+  try {
+    [plan] = await Promise.all([chargerPlan(), styleReady]);
+  } catch {
+    return false;
+  }
+  if (netPose) return true;
+  netPose = true;
+  const dossier = new URL('carte-ign/', location.href).href;
+  map.setGlyphs(`${dossier}polices/{fontstack}/{range}.pbf`);
+  map.setSprite(`${dossier}pictos`);
+  map.addSource(NET.id, { type: 'vector', tiles: [mapTiles(NET)], maxzoom: NET.maxzoom, attribution: NET.attribution });
+  const visibility = settings.basemap === NET.id ? 'visible' : 'none';
+  // De bas en haut : le sol, l'ombrage du relief, les chemins et les courbes,
+  // les pentes, puis les noms, et enfin les traces de l'appli.
+  const sousTraces = map.getLayer('hiver-bord') ? 'hiver-bord' : undefined;
+  plan.couches.forEach((c, i) => {
+    const avant = i < plan.sol ? HILLSHADE.id : c.type === 'symbol' ? sousTraces : OVERLAYS[0].id;
+    map.addLayer({ ...c, layout: { ...c.layout, visibility } }, avant);
+    netIds.push(c.id);
+  });
+  return true;
+}
+let netEchec = 0;
+async function montrerNet() {
+  if (await poserNet()) return;
+  if (settings.basemap !== NET.id || Date.now() - netEchec < 60e3) return;
+  netEchec = Date.now();
+  toast('La carte nette n\'a pas pu se charger. Choisis un autre fond dans le menu, ou réessaie avec du réseau.', 7000);
+}
+// Affiche le fond de carte choisi et masque les autres.
+function montrerFond() {
+  for (const b of BASEMAPS) {
+    if (b.vector) continue;
+    const v = b.id === settings.basemap ? 'visible' : 'none';
+    map.setLayoutProperty(b.id, 'visibility', v);
+    map.setLayoutProperty(`${b.id}-loin`, 'visibility', v);
+  }
+  const net = settings.basemap === NET.id;
+  for (const id of netIds) map.setLayoutProperty(id, 'visibility', net ? 'visible' : 'none');
+  if (net && !netPose) montrerNet();
+  for (const [k, v] of Object.entries(ombrage())) map.setPaintProperty(HILLSHADE.id, k, v);
+  if (map.getPixelRatio() !== finesse()) map.setPixelRatio(finesse());
+}
+if (settings.basemap === NET.id) montrerNet();
+window.addEventListener('online', () => {
+  if (settings.basemap === NET.id && !netPose) montrerNet();
+});
 mapReady.then(() => {
   // Chevron indiquant le sens de la trace.
   const c = document.createElement('canvas');
@@ -1202,16 +1286,12 @@ function renderLayers() {
   for (const b of BASEMAPS) {
     const btn = document.createElement('button');
     btn.className = `item${b.id === settings.basemap ? ' selected' : ''}`;
-    btn.innerHTML = `${b.name}<small>${b.hint}</small>`;
+    btn.innerHTML = `${b.name}${b.vector ? ' <span class="pastille">Nouveau</span>' : ''}<small>${b.hint}</small>`;
     btn.onclick = () => {
       settings.basemap = b.id;
       saveSettings();
       layersChanged();
-      for (const x of BASEMAPS) {
-        const v = x.id === b.id ? 'visible' : 'none';
-        map.setLayoutProperty(x.id, 'visibility', v);
-        map.setLayoutProperty(`${x.id}-loin`, 'visibility', v);
-      }
+      montrerFond();
       renderLayers();
     };
     list.appendChild(btn);
@@ -1328,9 +1408,11 @@ function frameJobs([west, south, east, north]) {
   const mx = (lon) => (lon + 180) / 360;
   const my = (lat) => (1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2;
   const jobs = [];
-  for (let z = 5; z <= FAR_ZOOM; z++) {
-    // Le niveau z s'affiche à partir du zoom z − 1 ; le niveau 5 ne sert que de repli sous le 6.
-    const m = FRAME_PX / (512 * 2 ** (Math.max(z, 6) - 1));
+  // Carte en images : le niveau z s'affiche à partir du zoom z − 1 ; le niveau 5
+  // ne sert que de repli sous le 6. Carte nette : le niveau z s'affiche à partir du zoom z.
+  const d = decalage(basemap);
+  for (let z = 5; z <= FAR_ZOOM - d; z++) {
+    const m = FRAME_PX / (512 * 2 ** (Math.max(z, 6 - d) - 1 + d));
     const n = 2 ** z;
     const clamp = (v) => Math.min(n - 1, Math.max(0, Math.floor(v * n)));
     const x0 = clamp(mx(west) - m);
@@ -1398,7 +1480,7 @@ function baseJobs() {
     ...frameJobs(massif.bbox),
     // Le même cadre autour de la trace chargée, où qu'elle soit.
     ...(state.track ? frameJobs(trackBox()) : []),
-    ...areaPlan(massifBox(0.05), [basemap], 11, 12),
+    ...areaPlan(massifBox(0.05), [basemap], 11 - decalage(basemap), 12),
     ...areaPlan(massifBox(0.05), [RELIEF], OFFLINE_FAR_ZOOM, 11),
   ];
 }

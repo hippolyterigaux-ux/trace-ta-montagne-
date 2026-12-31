@@ -487,3 +487,17 @@ button.wide svg { width: 22px; height: 22px; fill: none; stroke: var(--accent-t)
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
   :root { --hair: rgba(255, 255, 255, .4); --muted: #d1d1d6; --tert: rgba(235, 235, 245, .6); --accent-t: #ffa477; }
 }
+
+/* Étiquette « Nouveau » dans une liste */
+.pastille {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: 2px;
+}
